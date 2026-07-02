@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Interactive Flower — L-Systems + MediaPipe</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    background: #060410;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    color: #e8e4f5;
+  }
+
+  #stage { position: fixed; inset: 0; display: block; }
+
+  .hud {
+    position: fixed;
+    top: 24px;
+    left: 28px;
+    z-index: 10;
+    pointer-events: none;
+  }
+  .hud h1 {
+    font-size: clamp(1.1rem, 2.4vw, 1.6rem);
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    background: linear-gradient(90deg, #ff7ad9, #b18cff, #7adfff);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .hud p {
+    margin-top: 6px;
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+    color: rgba(232, 228, 245, 0.55);
+    max-width: 340px;
+    line-height: 1.5;
+  }
+
+  .controls {
+    position: fixed;
+    bottom: 26px;
+    left: 28px;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  #camBtn {
+    pointer-events: auto;
+    cursor: pointer;
+    border: 1px solid rgba(177, 140, 255, 0.45);
+    background: rgba(177, 140, 255, 0.08);
+    color: #d9ccff;
+    padding: 11px 22px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    backdrop-filter: blur(8px);
+    transition: background 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+  }
+  #camBtn:hover {
+    background: rgba(177, 140, 255, 0.2);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(177, 140, 255, 0.25);
+  }
+  #camBtn:disabled { opacity: 0.4; cursor: wait; transform: none; }
+
+  #status {
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    color: rgba(232, 228, 245, 0.5);
+  }
+  #status.live { color: #7dffb0; }
+
+  #camView {
+    position: fixed;
+    bottom: 26px;
+    right: 28px;
+    width: 180px;
+    border-radius: 14px;
+    border: 1px solid rgba(177, 140, 255, 0.35);
+    transform: scaleX(-1);
+    opacity: 0;
+    transition: opacity 0.6s ease;
+    z-index: 10;
+    pointer-events: none;
+  }
+  #camView.on { opacity: 0.85; }
+
+  .legend {
+    position: fixed;
+    top: 24px;
+    right: 28px;
+    z-index: 10;
+    text-align: right;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    color: rgba(232, 228, 245, 0.45);
+    line-height: 1.9;
+    pointer-events: none;
+  }
+  .legend b { color: rgba(232, 228, 245, 0.8); font-weight: 600; }
+</style>
+</head>
+<body>
+
+<canvas id="stage"></canvas>
+
+<div class="hud">
+  <h1>Interactive Flower</h1>
+  <p>A plant grown from an L-system grammar, swaying and blooming in response to your hand.</p>
+</div>
+
+<div class="legend">
+  <div><b>Move hand left / right</b> — wind</div>
+  <div><b>Pinch open / close</b> — bloom</div>
+  <div><b>No camera?</b> Mouse works too</div>
+</div>
+
+<div class="controls">
+  <button id="camBtn">Enable Hand Tracking</button>
+  <span id="status">Using mouse control</span>
+</div>
+
+<video id="camView" autoplay playsinline muted></video>
+
+<script type="module">
+/* ============================================================
+   1. L-SYSTEM — the grammar that grows the plant
+   Axiom: X
+   Rule:  X -> F+[[X]-X]-F[-FX]+X   (classic fractal plant)
+   ============================================================ */
+const AXIOM = "X";
+const RULES = { X: "F+[[X]-X]-F[-FX]+X" };
+const ITERATIONS = 6;
+const BASE_ANGLE = 25 * Math.PI / 180;
+
+function expand(axiom, rules, n) {
+  let s = axiom;
+  for (let i = 0; i < n; i++) {
+    let out = "";
+    for (const ch of s) out += rules[ch] ?? ch;
+    s = out;
+  }
+  return s;
+}
+const SENTENCE = expand(AXIOM, RULES, ITERATIONS);
+
+// Count drawable segments once, so growth can be animated as a fraction.
+let TOTAL_SEGMENTS = 0;
+for (const ch of SENTENCE) if (ch === "F") TOTAL_SEGMENTS++;
+
+/* ============================================================
+   2. CANVAS SETUP
+   ============================================================ */
+const canvas = document.getElementById("stage");
+const ctx = canvas.getContext("2d");
+let W, H, DPR;
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width = W * DPR;
+  canvas.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener("resize", resize);
+resize();
+
+/* ============================================================
+   3. INPUT — hand (MediaPipe) with mouse fallback
+   wind  : -1 .. 1   (hand/mouse x position)
+   bloom :  0 .. 1   (pinch distance / mouse y)
+   ============================================================ */
+const input = {
+  wind: 0, bloom: 0.6,          // smoothed values used for drawing
+  targetWind: 0, targetBloom: 0.6,
+  handActive: false,
+};
+
+window.addEventListener("mousemove", (e) => {
+  if (input.handActive) return;
+  input.targetWind = (e.clientX / W) * 2 - 1;
+  input.targetBloom = 1 - e.clientY / H;
+});
+
+const statusEl = document.getElementById("status");
+const camBtn = document.getElementById("camBtn");
+const camView = document.getElementById("camView");
+
+camBtn.addEventListener("click", async () => {
+  camBtn.disabled = true;
+  statusEl.textContent = "Loading hand tracker...";
+  try {
+    const vision = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14");
+    const { HandLandmarker, FilesetResolver } = vision;
+
+    const fileset = await FilesetResolver.forVisionTasks(
+      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+    );
+    const landmarker = await HandLandmarker.createFromOptions(fileset, {
+      baseOptions: {
+        modelAssetPath:
+          "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+        delegate: "GPU",
+      },
+      runningMode: "VIDEO",
+      numHands: 1,
+    });
+
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { width: 640, height: 480 },
+    });
+    camView.srcObject = stream;
+    camView.classList.add("on");
+    await camView.play();
+
+    camBtn.style.display = "none";
+    statusEl.textContent = "Hand tracking live";
+    statusEl.classList.add("live");
+
+    let lastVideoTime = -1;
+    function track() {
+      if (camView.currentTime !== lastVideoTime) {
+        lastVideoTime = camView.currentTime;
+        const result = landmarker.detectForVideo(camView, performance.now());
+        if (result.landmarks && result.landmarks.length > 0) {
+          const lm = result.landmarks[0];
+          input.handActive = true;
+          // Wrist x drives wind. Video is mirrored, so invert.
+          input.targetWind = (1 - lm[0].x) * 2 - 1;
+          // Thumb tip (4) to index tip (8) distance drives bloom.
+          const dx = lm[4].x - lm[8].x;
+          const dy = lm[4].y - lm[8].y;
+          const pinch = Math.hypot(dx, dy);
+          input.targetBloom = Math.min(1, Math.max(0, (pinch - 0.03) / 0.22));
+          statusEl.textContent = "Hand tracking live";
+        } else {
+          input.handActive = false;
+          statusEl.textContent = "Show your hand to the camera";
+        }
+      }
+      requestAnimationFrame(track);
+    }
+    track();
+  } catch (err) {
+    camBtn.disabled = false;
+    statusEl.textContent = "Camera unavailable — using mouse";
+    console.error("Hand tracking failed:", err);
+  }
+});
+
+/* ============================================================
+   4. TURTLE RENDERER — walks the L-system string every frame
+   ============================================================ */
+const startTime = performance.now();
+const GROW_DURATION = 14000; // ms for the plant to fully grow
+
+function drawPlant(time, growth) {
+  const revealed = growth * TOTAL_SEGMENTS;
+
+  const segLen = Math.min(W, H) / 55;
+  const breeze = input.wind;
+
+  // Turtle state
+  let x = W / 2;
+  let y = H * 0.96;
+  let ang = -Math.PI / 2;
+  let depth = 0;
+  let hidden = false;
+  const stack = [];
+
+  let segIdx = 0;
+  let tipIdx = 0;
+
+  for (let i = 0; i < SENTENCE.length; i++) {
+    const ch = SENTENCE[i];
+
+    if (ch === "F") {
+      segIdx++;
+      if (!hidden && segIdx > revealed) hidden = true;
+
+      // Wind: tiny per-segment rotation that compounds toward the tips,
+      // so the top of the plant sways more than the trunk.
+      ang += breeze * 0.010 * Math.sin(time * 0.0012 + segIdx * 0.15)
+           + 0.0022 * Math.sin(time * 0.0007 + segIdx * 0.3);
+
+      const len = segLen * Math.pow(0.965, depth);
+      const nx = x + Math.cos(ang) * len;
+      const ny = y + Math.sin(ang) * len;
+
+      if (!hidden) {
+        const hue = 118 + depth * 3;
+        const width = Math.max(0.6, 5.5 - depth * 0.55);
+        ctx.strokeStyle = `hsla(${hue}, 62%, ${34 + depth * 2.4}%, 0.95)`;
+        ctx.lineWidth = width;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(nx, ny);
+        ctx.stroke();
+      }
+      x = nx; y = ny;
+
+    } else if (ch === "+") {
+      ang += BASE_ANGLE + breeze * 0.04;
+    } else if (ch === "-") {
+      ang -= BASE_ANGLE + breeze * 0.04;
+    } else if (ch === "[") {
+      stack.push({ x, y, ang, depth, hidden });
+      depth++;
+    } else if (ch === "]") {
+      // Before popping we are at a branch tip — some tips get flowers.
+      tipIdx++;
+      if (!hidden && depth >= 4 && tipIdx % 6 === 0) {
+        drawFlower(x, y, time, tipIdx, input.bloom);
+      }
+      const s = stack.pop();
+      x = s.x; y = s.y; ang = s.ang; depth = s.depth; hidden = s.hidden;
+    }
+  }
+}
+
+function drawFlower(x, y, time, seed, bloom) {
+  const petals = 5 + (seed % 3);
+  const size = (5 + (seed * 7) % 9) * (0.25 + bloom * 0.85);
+  const spin = time * 0.00025 + seed;
+  const hue = 300 + (seed * 13) % 70; // pinks through violets
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(spin * 0.15);
+  ctx.globalCompositeOperation = "lighter";
+
+  for (let p = 0; p < petals; p++) {
+    const a = (p / petals) * Math.PI * 2;
+    ctx.save();
+    ctx.rotate(a);
+    ctx.beginPath();
+    ctx.ellipse(size * 0.75, 0, size * 0.8, size * 0.34, 0, 0, Math.PI * 2);
+    ctx.fillStyle = `hsla(${hue}, 85%, 68%, ${0.30 + bloom * 0.35})`;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Glowing center
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, size * 0.55);
+  g.addColorStop(0, `hsla(48, 100%, 78%, ${0.5 + bloom * 0.5})`);
+  g.addColorStop(1, "hsla(48, 100%, 78%, 0)");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(0, 0, size * 0.55, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+/* ============================================================
+   5. AMBIENT PARTICLES — drifting spores in the background
+   ============================================================ */
+const particles = Array.from({ length: 45 }, () => ({
+  x: Math.random(),
+  y: Math.random(),
+  r: 0.6 + Math.random() * 1.8,
+  speed: 0.00002 + Math.random() * 0.00006,
+  phase: Math.random() * Math.PI * 2,
+}));
+
+function drawParticles(time) {
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  for (const p of particles) {
+    const px = (p.x + Math.sin(time * p.speed * 10 + p.phase) * 0.02 + input.wind * 0.01) * W;
+    const py = ((p.y - time * p.speed) % 1 + 1) % 1 * H;
+    const tw = 0.25 + 0.2 * Math.sin(time * 0.002 + p.phase);
+    ctx.fillStyle = `hsla(270, 80%, 80%, ${tw})`;
+    ctx.beginPath();
+    ctx.arc(px, py, p.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/* ============================================================
+   6. MAIN LOOP
+   ============================================================ */
+function frame(now) {
+  const t = now - startTime;
+
+  // Smooth the inputs so motion feels organic, not jittery.
+  input.wind += (input.targetWind - input.wind) * 0.06;
+  input.bloom += (input.targetBloom - input.bloom) * 0.08;
+
+  // Background
+  const bg = ctx.createRadialGradient(W / 2, H * 0.85, 0, W / 2, H * 0.85, Math.max(W, H));
+  bg.addColorStop(0, "#0d0a22");
+  bg.addColorStop(0.6, "#070512");
+  bg.addColorStop(1, "#03020a");
+  ctx.globalCompositeOperation = "source-over";
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  drawParticles(t);
+
+  // Ease-out growth curve
+  const raw = Math.min(1, t / GROW_DURATION);
+  const growth = 1 - Math.pow(1 - raw, 3);
+  drawPlant(t, growth);
+
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
