@@ -10,58 +10,116 @@
   html, body {
     height: 100%;
     overflow: hidden;
-    background: #060410;
+    background: #3a3f6e;
     font-family: "Segoe UI", system-ui, sans-serif;
-    color: #e8e4f5;
+    color: #f5efe6;
   }
 
   #stage { position: fixed; inset: 0; display: block; }
 
+  /* ---------- Glassmorphism ---------- */
+  .glass {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 20px;
+    backdrop-filter: blur(18px) saturate(150%);
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    box-shadow: 0 8px 32px rgba(10, 10, 30, 0.28),
+                inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+
   .hud {
     position: fixed;
     top: 24px;
-    left: 28px;
+    left: 26px;
     z-index: 10;
+    padding: 18px 24px;
     pointer-events: none;
+    max-width: 360px;
   }
   .hud h1 {
-    font-size: clamp(1.1rem, 2.4vw, 1.6rem);
+    font-size: clamp(1.05rem, 2.2vw, 1.45rem);
     font-weight: 700;
-    letter-spacing: 0.16em;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
-    background: linear-gradient(90deg, #ff7ad9, #b18cff, #7adfff);
+    background: linear-gradient(90deg, #ffd9a0, #ffb45e, #ff8f66);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
   }
   .hud p {
     margin-top: 6px;
-    font-size: 0.78rem;
-    letter-spacing: 0.08em;
-    color: rgba(232, 228, 245, 0.55);
-    max-width: 340px;
-    line-height: 1.5;
+    font-size: 0.76rem;
+    letter-spacing: 0.06em;
+    color: rgba(245, 239, 230, 0.72);
+    line-height: 1.55;
   }
 
+  /* ---------- Live readouts (Grow / Bloom) ---------- */
+  .readouts {
+    position: fixed;
+    top: 24px;
+    right: 26px;
+    z-index: 10;
+    padding: 16px 20px;
+    width: 220px;
+    pointer-events: none;
+  }
+  .readout { margin-bottom: 12px; }
+  .readout:last-child { margin-bottom: 0; }
+  .readout .row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+    color: rgba(245, 239, 230, 0.85);
+  }
+  .readout .val { font-variant-numeric: tabular-nums; color: #ffcf9e; }
+  .readout .bar {
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+  }
+  .readout .fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #7cb8ff, #ffc372, #ff9457);
+  }
+
+  .hint {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    font-size: 0.68rem;
+    letter-spacing: 0.06em;
+    line-height: 1.8;
+    color: rgba(245, 239, 230, 0.6);
+  }
+  .hint b { color: rgba(245, 239, 230, 0.9); font-weight: 600; }
+
+  /* ---------- Controls ---------- */
   .controls {
     position: fixed;
     bottom: 26px;
-    left: 28px;
+    left: 26px;
     z-index: 10;
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 16px;
+    padding: 12px 16px;
   }
-
   #camBtn {
-    pointer-events: auto;
     cursor: pointer;
-    border: 1px solid rgba(177, 140, 255, 0.45);
-    background: rgba(177, 140, 255, 0.08);
-    color: #d9ccff;
+    border: 1px solid rgba(255, 214, 160, 0.5);
+    background: rgba(255, 200, 130, 0.12);
+    color: #ffe1bd;
     padding: 11px 22px;
     border-radius: 999px;
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     font-weight: 600;
     letter-spacing: 0.12em;
     text-transform: uppercase;
@@ -69,65 +127,62 @@
     transition: background 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
   }
   #camBtn:hover {
-    background: rgba(177, 140, 255, 0.2);
+    background: rgba(255, 200, 130, 0.24);
     transform: translateY(-2px);
-    box-shadow: 0 8px 30px rgba(177, 140, 255, 0.25);
+    box-shadow: 0 8px 30px rgba(255, 170, 90, 0.3);
   }
   #camBtn:disabled { opacity: 0.4; cursor: wait; transform: none; }
 
   #status {
-    font-size: 0.72rem;
+    font-size: 0.7rem;
     letter-spacing: 0.1em;
-    color: rgba(232, 228, 245, 0.5);
+    color: rgba(245, 239, 230, 0.6);
   }
-  #status.live { color: #7dffb0; }
+  #status.live { color: #9dffc4; }
 
   #camView {
     position: fixed;
     bottom: 26px;
-    right: 28px;
+    right: 26px;
     width: 180px;
-    border-radius: 14px;
-    border: 1px solid rgba(177, 140, 255, 0.35);
+    border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    box-shadow: 0 8px 32px rgba(10, 10, 30, 0.35);
     transform: scaleX(-1);
     opacity: 0;
     transition: opacity 0.6s ease;
     z-index: 10;
     pointer-events: none;
   }
-  #camView.on { opacity: 0.85; }
-
-  .legend {
-    position: fixed;
-    top: 24px;
-    right: 28px;
-    z-index: 10;
-    text-align: right;
-    font-size: 0.72rem;
-    letter-spacing: 0.08em;
-    color: rgba(232, 228, 245, 0.45);
-    line-height: 1.9;
-    pointer-events: none;
-  }
-  .legend b { color: rgba(232, 228, 245, 0.8); font-weight: 600; }
+  #camView.on { opacity: 0.9; }
 </style>
 </head>
 <body>
 
 <canvas id="stage"></canvas>
 
-<div class="hud">
+<div class="hud glass">
   <h1>Interactive Flower</h1>
-  <p>A plant grown from an L-system grammar, swaying and blooming in response to your hand.</p>
+  <p>An L-system bouquet that grows, sways and blooms in response to your hand.</p>
 </div>
 
-<div class="legend">
-  <div><b>Move hand left / right</b> — wind</div>
-  <div><b>Pinch open / close</b> — bloom</div>
-  <div><b>No camera?</b> Mouse works too</div>
+<div class="readouts glass">
+  <div class="readout">
+    <div class="row"><span>Grow</span><span class="val" id="growVal">0.00</span></div>
+    <div class="bar"><div class="fill" id="growFill"></div></div>
+  </div>
+  <div class="readout">
+    <div class="row"><span>Bloom</span><span class="val" id="bloomVal">0.00</span></div>
+    <div class="bar"><div class="fill" id="bloomFill"></div></div>
+  </div>
+  <div class="hint">
+    <div><b>Hand left / right</b> — wind</div>
+    <div><b>Pinch open / close</b> — bloom</div>
+    <div><b>No camera?</b> Mouse works too</div>
+  </div>
 </div>
 
-<div class="controls">
+<div class="controls glass">
   <button id="camBtn">Enable Hand Tracking</button>
   <span id="status">Using mouse control</span>
 </div>
@@ -136,14 +191,17 @@
 
 <script type="module">
 /* ============================================================
-   1. L-SYSTEM — the grammar that grows the plant
+   1. L-SYSTEM — a sparse bouquet grammar
    Axiom: X
-   Rule:  X -> F+[[X]-X]-F[-FX]+X   (classic fractal plant)
+   Rules: X -> F[+X][-X]   (binary branching)
+          F -> FF          (older stems elongate)
+   Every X left in the final sentence is a branch tip = a flower.
    ============================================================ */
 const AXIOM = "X";
-const RULES = { X: "F+[[X]-X]-F[-FX]+X" };
-const ITERATIONS = 5;
-const BASE_ANGLE = 25 * Math.PI / 180;
+const RULES = { X: "F[+X][-X]" };
+const ITERATIONS = 4;
+const BASE_ANGLE = 30 * Math.PI / 180;
+const SUBSTEPS = 6; // each F is drawn as short sub-segments so stems curve
 
 function expand(axiom, rules, n) {
   let s = axiom;
@@ -156,9 +214,14 @@ function expand(axiom, rules, n) {
 }
 const SENTENCE = expand(AXIOM, RULES, ITERATIONS);
 
-// Count drawable segments once, so growth can be animated as a fraction.
 let TOTAL_SEGMENTS = 0;
-for (const ch of SENTENCE) if (ch === "F") TOTAL_SEGMENTS++;
+for (const ch of SENTENCE) if (ch === "F") TOTAL_SEGMENTS += SUBSTEPS;
+
+// Deterministic per-branch variation, so every stem has its own height
+function hash(n) {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
 
 /* ============================================================
    2. CANVAS SETUP
@@ -184,7 +247,7 @@ resize();
    bloom :  0 .. 1   (pinch distance / mouse y)
    ============================================================ */
 const input = {
-  wind: 0, bloom: 0.6,          // smoothed values used for drawing
+  wind: 0, bloom: 0.6,
   targetWind: 0, targetBloom: 0.6,
   handActive: false,
 };
@@ -198,6 +261,10 @@ window.addEventListener("mousemove", (e) => {
 const statusEl = document.getElementById("status");
 const camBtn = document.getElementById("camBtn");
 const camView = document.getElementById("camView");
+const growVal = document.getElementById("growVal");
+const bloomVal = document.getElementById("bloomVal");
+const growFill = document.getElementById("growFill");
+const bloomFill = document.getElementById("bloomFill");
 
 camBtn.addEventListener("click", async () => {
   camBtn.disabled = true;
@@ -262,124 +329,201 @@ camBtn.addEventListener("click", async () => {
 });
 
 /* ============================================================
-   4. TURTLE RENDERER — walks the L-system string every frame
+   4. FLOWER SPRITES — glowing lotus heads, pre-rendered once
+   ============================================================ */
+const SPRITE = 256;
+const C = SPRITE / 2;
+
+function petalPath(o, len, halfW) {
+  o.beginPath();
+  o.moveTo(0, 0);
+  o.quadraticCurveTo(halfW, -len * 0.42, 0, -len);   // right edge to pointed tip
+  o.quadraticCurveTo(-halfW, -len * 0.42, 0, 0);     // back down the left edge
+  o.closePath();
+}
+
+function petalRing(o, count, len, halfW, offset, colorAt) {
+  for (let p = 0; p < count; p++) {
+    o.save();
+    o.rotate((p / count) * Math.PI * 2 + offset);
+    const g = o.createLinearGradient(0, 0, 0, -len);
+    const [base, tip] = colorAt(p);
+    g.addColorStop(0, base);
+    g.addColorStop(1, tip);
+    o.fillStyle = g;
+    petalPath(o, len, halfW);
+    o.fill();
+    o.restore();
+  }
+}
+
+const flowerSprites = Array.from({ length: 6 }, (_, s) => {
+  const off = document.createElement("canvas");
+  off.width = off.height = SPRITE;
+  const o = off.getContext("2d");
+  o.translate(C, C);
+
+  const petals = 11 + (s % 3);
+  const step = Math.PI * 2 / petals;
+
+  // Outer ring: burnt orange, darker at the base
+  petalRing(o, petals, 112, 24, 0, () => [
+    `hsla(${12 + s * 3}, 82%, 38%, 0.95)`,
+    `hsla(${22 + s * 3}, 95%, 58%, 0.95)`,
+  ]);
+  // Inner ring: bright gold, offset half a step so petals interleave
+  petalRing(o, petals, 78, 19, step / 2, () => [
+    "hsla(32, 100%, 62%, 0.95)",
+    "hsla(45, 100%, 78%, 0.98)",
+  ]);
+
+  // White-hot core
+  const core = o.createRadialGradient(0, 0, 0, 0, 0, 34);
+  core.addColorStop(0, "hsla(48, 100%, 96%, 1)");
+  core.addColorStop(0.45, "hsla(42, 100%, 78%, 0.9)");
+  core.addColorStop(1, "hsla(30, 100%, 60%, 0)");
+  o.fillStyle = core;
+  o.beginPath();
+  o.arc(0, 0, 34, 0, Math.PI * 2);
+  o.fill();
+
+  return off;
+});
+
+// Soft halo drawn behind every flower with additive blending
+const glowSprite = (() => {
+  const off = document.createElement("canvas");
+  off.width = off.height = SPRITE;
+  const o = off.getContext("2d");
+  const g = o.createRadialGradient(C, C, 0, C, C, C);
+  g.addColorStop(0, "hsla(35, 100%, 68%, 0.55)");
+  g.addColorStop(0.4, "hsla(28, 100%, 60%, 0.22)");
+  g.addColorStop(1, "hsla(25, 100%, 55%, 0)");
+  o.fillStyle = g;
+  o.fillRect(0, 0, SPRITE, SPRITE);
+  return off;
+})();
+
+function drawFlower(x, y, time, seed, bloom, reveal) {
+  // reveal: 0..1 — the flower scales in once its branch has grown
+  const size = (42 + (seed * 13) % 30) * (0.2 + bloom * 0.9) * reveal;
+  if (size < 1) return;
+  const scale = size / (SPRITE / 2.6);
+
+  ctx.save();
+  ctx.translate(x, y);
+
+  ctx.globalCompositeOperation = "lighter";
+  const gs = scale * 2.1;
+  ctx.globalAlpha = 0.35 + bloom * 0.55;
+  ctx.drawImage(glowSprite, -C * gs, -C * gs, SPRITE * gs, SPRITE * gs);
+
+  ctx.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = Math.min(1, 0.55 + bloom * 0.5) * reveal;
+  ctx.rotate(Math.sin(time * 0.0003 + seed * 2.1) * 0.12 + seed);
+  ctx.scale(scale, scale);
+  ctx.drawImage(flowerSprites[seed % flowerSprites.length], -C, -C);
+  ctx.restore();
+}
+
+/* ============================================================
+   5. TURTLE RENDERER — glowing blue stems
    ============================================================ */
 const startTime = performance.now();
-const GROW_DURATION = 14000; // ms for the plant to fully grow
+const GROW_DURATION = 14000; // ms for the bouquet to fully grow
 
 function drawPlant(time, growth) {
   const revealed = growth * TOTAL_SEGMENTS;
-
-  const segLen = Math.min(W, H) / 15;
+  const segLen = Math.min(W, H) / 4.7;
   const breeze = input.wind;
 
-  // Turtle state
   let x = W / 2;
-  let y = H * 0.96;
+  let y = H * 1.04; // trunk emerges from below the frame
   let ang = -Math.PI / 2;
   let depth = 0;
+  let lenMul = 1;
   let hidden = false;
   const stack = [];
 
-  let segIdx = 0;
+  let segIdx = 0;   // counts sub-segments, for growth reveal
+  let branchId = 0;
   let tipIdx = 0;
+
+  // Flowers are collected and drawn after all stems, so halos never
+  // sit underneath stem lines.
+  const blossoms = [];
+
+  ctx.lineCap = "round";
 
   for (let i = 0; i < SENTENCE.length; i++) {
     const ch = SENTENCE[i];
 
     if (ch === "F") {
-      segIdx++;
-      if (!hidden && segIdx > revealed) hidden = true;
+      // One long stem section, drawn as SUBSTEPS short pieces that each
+      // bend a little — wind compounds toward the tips.
+      const len = segLen * (1.15 - depth * 0.18) * lenMul;
+      const step = len / SUBSTEPS;
+      const core = Math.max(1.1, 3.4 - depth * 0.55);
 
-      // Wind: a directional lean plus a ripple, applied per segment so it
-      // compounds toward the tips — the top sways more than the trunk.
-      ang += breeze * (0.011 + 0.008 * Math.sin(time * 0.0012 + segIdx * 0.15))
-           + 0.0022 * Math.sin(time * 0.0007 + segIdx * 0.3);
+      for (let sub = 0; sub < SUBSTEPS; sub++) {
+        segIdx++;
+        if (!hidden && segIdx > revealed) hidden = true;
 
-      const len = segLen * Math.pow(0.965, depth);
-      const nx = x + Math.cos(ang) * len;
-      const ny = y + Math.sin(ang) * len;
+        ang += breeze * (0.011 + 0.008 * Math.sin(time * 0.0012 + segIdx * 0.25))
+             + 0.0035 * Math.sin(time * 0.0007 + segIdx * 0.45)
+             + 0.006 * Math.sin(segIdx * 0.9 + branchId * 2.3); // static curve
 
-      if (!hidden) {
-        const hue = 118 + depth * 3;
-        const width = Math.max(0.6, 5.5 - depth * 0.55);
-        ctx.strokeStyle = `hsla(${hue}, 62%, ${34 + depth * 2.4}%, 0.95)`;
-        ctx.lineWidth = width;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(nx, ny);
-        ctx.stroke();
+        const nx = x + Math.cos(ang) * step;
+        const ny = y + Math.sin(ang) * step;
+
+        if (!hidden) {
+          // Glow pass
+          ctx.strokeStyle = "rgba(96, 165, 255, 0.16)";
+          ctx.lineWidth = core * 4;
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(nx, ny); ctx.stroke();
+          // Bright core
+          ctx.strokeStyle = `hsla(${212 - depth * 4}, 100%, ${64 + depth * 4}%, 0.95)`;
+          ctx.lineWidth = core;
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(nx, ny); ctx.stroke();
+        }
+        x = nx; y = ny;
       }
-      x = nx; y = ny;
 
     } else if (ch === "+") {
-      ang += BASE_ANGLE + breeze * 0.04;
+      ang += BASE_ANGLE + breeze * 0.05;
     } else if (ch === "-") {
-      ang -= BASE_ANGLE + breeze * 0.04;
+      ang -= BASE_ANGLE + breeze * 0.05;
     } else if (ch === "[") {
-      stack.push({ x, y, ang, depth, hidden });
+      stack.push({ x, y, ang, depth, lenMul, hidden });
+      branchId++;
       depth++;
+      // Every branch gets its own personality: length and a little skew
+      lenMul = 0.75 + hash(branchId) * 0.55;
+      ang += (hash(branchId + 57) - 0.5) * 0.24;
     } else if (ch === "]") {
-      // Before popping we are at a branch tip — some tips get flowers.
-      tipIdx++;
-      if (!hidden && depth >= 4 && tipIdx % 6 === 0) {
-        drawFlower(x, y, time, tipIdx, input.bloom);
-      }
       const s = stack.pop();
-      x = s.x; y = s.y; ang = s.ang; depth = s.depth; hidden = s.hidden;
+      x = s.x; y = s.y; ang = s.ang; depth = s.depth;
+      lenMul = s.lenMul; hidden = s.hidden;
+    } else if (ch === "X") {
+      // A leftover X is a branch tip: one big flower.
+      tipIdx++;
+      if (!hidden) {
+        // Scale in over the last stretch of this branch's growth
+        const reveal = Math.min(1, (revealed - segIdx) / (SUBSTEPS * 2) + 1);
+        blossoms.push([x, y, tipIdx, Math.max(0, reveal)]);
+      }
     }
   }
-}
 
-// Flower sprites are pre-rendered once to offscreen canvases; drawing a
-// flower per frame is then a single drawImage instead of gradient rebuilds.
-const SPRITE = 64;
-const flowerSprites = Array.from({ length: 8 }, (_, s) => {
-  const off = document.createElement("canvas");
-  off.width = off.height = SPRITE;
-  const o = off.getContext("2d");
-  o.translate(SPRITE / 2, SPRITE / 2);
-
-  const petals = 5 + (s % 3);
-  const hue = 300 + (s * 13) % 70; // pinks through violets
-  for (let p = 0; p < petals; p++) {
-    o.save();
-    o.rotate((p / petals) * Math.PI * 2);
-    o.beginPath();
-    o.ellipse(17, 0, 18, 7.5, 0, 0, Math.PI * 2);
-    o.fillStyle = `hsla(${hue}, 85%, 68%, 0.55)`;
-    o.fill();
-    o.restore();
+  for (const [bx, by, seed, reveal] of blossoms) {
+    drawFlower(bx, by, time, seed, input.bloom, reveal);
   }
-  const g = o.createRadialGradient(0, 0, 0, 0, 0, 13);
-  g.addColorStop(0, "hsla(48, 100%, 78%, 0.95)");
-  g.addColorStop(1, "hsla(48, 100%, 78%, 0)");
-  o.fillStyle = g;
-  o.beginPath();
-  o.arc(0, 0, 13, 0, Math.PI * 2);
-  o.fill();
-  return off;
-});
-
-function drawFlower(x, y, time, seed, bloom) {
-  const size = (6 + (seed * 7) % 10) * (0.25 + bloom * 0.85);
-  const scale = size / (SPRITE / 2.4);
-
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(time * 0.00004 * (1 + (seed % 5)) + seed);
-  ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = 0.45 + bloom * 0.55;
-  ctx.scale(scale, scale);
-  ctx.drawImage(flowerSprites[seed % flowerSprites.length], -SPRITE / 2, -SPRITE / 2);
-  ctx.restore();
 }
 
 /* ============================================================
-   5. AMBIENT PARTICLES — drifting spores in the background
+   6. AMBIENT — warm gradient sky and drifting embers
    ============================================================ */
-const particles = Array.from({ length: 45 }, () => ({
+const particles = Array.from({ length: 40 }, () => ({
   x: Math.random(),
   y: Math.random(),
   r: 0.6 + Math.random() * 1.8,
@@ -387,14 +531,42 @@ const particles = Array.from({ length: 45 }, () => ({
   phase: Math.random() * Math.PI * 2,
 }));
 
+function drawBackground(time) {
+  // Cool slate blue on the lower left, warm amber on the upper right
+  const lin = ctx.createLinearGradient(0, H, W, 0);
+  lin.addColorStop(0, "#3d4677");
+  lin.addColorStop(0.5, "#5f5377");
+  lin.addColorStop(1, "#a55f41");
+  ctx.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = lin;
+  ctx.fillRect(0, 0, W, H);
+
+  // Warm sun-glow behind the bouquet
+  const sun = ctx.createRadialGradient(W * 0.62, H * 0.22, 0, W * 0.62, H * 0.22, Math.max(W, H) * 0.7);
+  sun.addColorStop(0, "rgba(255, 170, 90, 0.34)");
+  sun.addColorStop(0.5, "rgba(255, 140, 80, 0.12)");
+  sun.addColorStop(1, "rgba(255, 120, 70, 0)");
+  ctx.fillStyle = sun;
+  ctx.fillRect(0, 0, W, H);
+
+  // Soft vignette
+  const vig = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.max(W, H) * 0.85);
+  vig.addColorStop(0, "rgba(20, 18, 40, 0)");
+  vig.addColorStop(1, "rgba(20, 18, 40, 0.35)");
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, W, H);
+}
+
 function drawParticles(time) {
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
   for (const p of particles) {
     const px = (p.x + Math.sin(time * p.speed * 10 + p.phase) * 0.02 + input.wind * 0.01) * W;
     const py = ((p.y - time * p.speed) % 1 + 1) % 1 * H;
-    const tw = 0.25 + 0.2 * Math.sin(time * 0.002 + p.phase);
-    ctx.fillStyle = `hsla(270, 80%, 80%, ${tw})`;
+    const tw = 0.22 + 0.18 * Math.sin(time * 0.002 + p.phase);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = `hsla(38, 95%, 75%, ${tw})`;
     ctx.beginPath();
     ctx.arc(px, py, p.r, 0, Math.PI * 2);
     ctx.fill();
@@ -403,28 +575,25 @@ function drawParticles(time) {
 }
 
 /* ============================================================
-   6. MAIN LOOP
+   7. MAIN LOOP
    ============================================================ */
 function render(t) {
   // Smooth the inputs so motion feels organic, not jittery.
   input.wind += (input.targetWind - input.wind) * 0.06;
   input.bloom += (input.targetBloom - input.bloom) * 0.08;
 
-  // Background
-  const bg = ctx.createRadialGradient(W / 2, H * 0.85, 0, W / 2, H * 0.85, Math.max(W, H));
-  bg.addColorStop(0, "#0d0a22");
-  bg.addColorStop(0.6, "#070512");
-  bg.addColorStop(1, "#03020a");
-  ctx.globalCompositeOperation = "source-over";
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
-
+  drawBackground(t);
   drawParticles(t);
 
-  // Ease-out growth curve
   const raw = Math.min(1, t / GROW_DURATION);
   const growth = 1 - Math.pow(1 - raw, 3);
   drawPlant(t, growth);
+
+  // Live readouts, video-overlay style
+  growVal.textContent = growth.toFixed(2);
+  bloomVal.textContent = input.bloom.toFixed(2);
+  growFill.style.width = (growth * 100).toFixed(1) + "%";
+  bloomFill.style.width = (input.bloom * 100).toFixed(1) + "%";
 }
 
 function frame(now) {

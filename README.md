@@ -6,9 +6,13 @@ tracked through the webcam with **MediaPipe**.
 
 ## How it works
 
-- **L-system** — the plant shape comes from the classic fractal-plant grammar
-  `X -> F+[[X]-X]-F[-FX]+X`, expanded 5 times and drawn with turtle graphics
-  on a `<canvas>`. It grows from a seed to full size over ~14 seconds.
+- **L-system** — the bouquet comes from the branching grammar
+  `X -> F[+X][-X]`, expanded 4 times and drawn with turtle graphics on a
+  `<canvas>`. Every leftover `X` is a branch tip that gets a glowing lotus
+  flower (pre-rendered sprite). It grows from a seed over ~14 seconds.
+- **Look** — glowing gold-orange lotus heads on neon-blue stems over a warm
+  sunset gradient, with glassmorphism UI panels and live Grow / Bloom
+  readouts.
 - **Hand tracking** — click *Enable Hand Tracking* to load MediaPipe's
   HandLandmarker (from CDN, runs fully in the browser):
   - Move your hand **left / right** → wind blows through the plant
