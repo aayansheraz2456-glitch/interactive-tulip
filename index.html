@@ -142,7 +142,7 @@
    ============================================================ */
 const AXIOM = "X";
 const RULES = { X: "F+[[X]-X]-F[-FX]+X" };
-const ITERATIONS = 6;
+const ITERATIONS = 5;
 const BASE_ANGLE = 25 * Math.PI / 180;
 
 function expand(axiom, rules, n) {
@@ -270,7 +270,7 @@ const GROW_DURATION = 14000; // ms for the plant to fully grow
 function drawPlant(time, growth) {
   const revealed = growth * TOTAL_SEGMENTS;
 
-  const segLen = Math.min(W, H) / 55;
+  const segLen = Math.min(W, H) / 15;
   const breeze = input.wind;
 
   // Turtle state
@@ -291,9 +291,9 @@ function drawPlant(time, growth) {
       segIdx++;
       if (!hidden && segIdx > revealed) hidden = true;
 
-      // Wind: tiny per-segment rotation that compounds toward the tips,
-      // so the top of the plant sways more than the trunk.
-      ang += breeze * 0.010 * Math.sin(time * 0.0012 + segIdx * 0.15)
+      // Wind: a directional lean plus a ripple, applied per segment so it
+      // compounds toward the tips — the top sways more than the trunk.
+      ang += breeze * (0.011 + 0.008 * Math.sin(time * 0.0012 + segIdx * 0.15))
            + 0.0022 * Math.sin(time * 0.0007 + segIdx * 0.3);
 
       const len = segLen * Math.pow(0.965, depth);
@@ -332,37 +332,47 @@ function drawPlant(time, growth) {
   }
 }
 
+// Flower sprites are pre-rendered once to offscreen canvases; drawing a
+// flower per frame is then a single drawImage instead of gradient rebuilds.
+const SPRITE = 64;
+const flowerSprites = Array.from({ length: 8 }, (_, s) => {
+  const off = document.createElement("canvas");
+  off.width = off.height = SPRITE;
+  const o = off.getContext("2d");
+  o.translate(SPRITE / 2, SPRITE / 2);
+
+  const petals = 5 + (s % 3);
+  const hue = 300 + (s * 13) % 70; // pinks through violets
+  for (let p = 0; p < petals; p++) {
+    o.save();
+    o.rotate((p / petals) * Math.PI * 2);
+    o.beginPath();
+    o.ellipse(17, 0, 18, 7.5, 0, 0, Math.PI * 2);
+    o.fillStyle = `hsla(${hue}, 85%, 68%, 0.55)`;
+    o.fill();
+    o.restore();
+  }
+  const g = o.createRadialGradient(0, 0, 0, 0, 0, 13);
+  g.addColorStop(0, "hsla(48, 100%, 78%, 0.95)");
+  g.addColorStop(1, "hsla(48, 100%, 78%, 0)");
+  o.fillStyle = g;
+  o.beginPath();
+  o.arc(0, 0, 13, 0, Math.PI * 2);
+  o.fill();
+  return off;
+});
+
 function drawFlower(x, y, time, seed, bloom) {
-  const petals = 5 + (seed % 3);
-  const size = (5 + (seed * 7) % 9) * (0.25 + bloom * 0.85);
-  const spin = time * 0.00025 + seed;
-  const hue = 300 + (seed * 13) % 70; // pinks through violets
+  const size = (6 + (seed * 7) % 10) * (0.25 + bloom * 0.85);
+  const scale = size / (SPRITE / 2.4);
 
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(spin * 0.15);
+  ctx.rotate(time * 0.00004 * (1 + (seed % 5)) + seed);
   ctx.globalCompositeOperation = "lighter";
-
-  for (let p = 0; p < petals; p++) {
-    const a = (p / petals) * Math.PI * 2;
-    ctx.save();
-    ctx.rotate(a);
-    ctx.beginPath();
-    ctx.ellipse(size * 0.75, 0, size * 0.8, size * 0.34, 0, 0, Math.PI * 2);
-    ctx.fillStyle = `hsla(${hue}, 85%, 68%, ${0.30 + bloom * 0.35})`;
-    ctx.fill();
-    ctx.restore();
-  }
-
-  // Glowing center
-  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, size * 0.55);
-  g.addColorStop(0, `hsla(48, 100%, 78%, ${0.5 + bloom * 0.5})`);
-  g.addColorStop(1, "hsla(48, 100%, 78%, 0)");
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.arc(0, 0, size * 0.55, 0, Math.PI * 2);
-  ctx.fill();
-
+  ctx.globalAlpha = 0.45 + bloom * 0.55;
+  ctx.scale(scale, scale);
+  ctx.drawImage(flowerSprites[seed % flowerSprites.length], -SPRITE / 2, -SPRITE / 2);
   ctx.restore();
 }
 
@@ -395,9 +405,7 @@ function drawParticles(time) {
 /* ============================================================
    6. MAIN LOOP
    ============================================================ */
-function frame(now) {
-  const t = now - startTime;
-
+function render(t) {
   // Smooth the inputs so motion feels organic, not jittery.
   input.wind += (input.targetWind - input.wind) * 0.06;
   input.bloom += (input.targetBloom - input.bloom) * 0.08;
@@ -417,10 +425,16 @@ function frame(now) {
   const raw = Math.min(1, t / GROW_DURATION);
   const growth = 1 - Math.pow(1 - raw, 3);
   drawPlant(t, growth);
+}
 
+function frame(now) {
+  render(now - startTime);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+// Debug hook: render a specific moment on demand.
+window.__render = render;
 </script>
 </body>
 </html>

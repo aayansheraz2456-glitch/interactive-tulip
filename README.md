@@ -7,7 +7,7 @@ tracked through the webcam with **MediaPipe**.
 ## How it works
 
 - **L-system** — the plant shape comes from the classic fractal-plant grammar
-  `X -> F+[[X]-X]-F[-FX]+X`, expanded 6 times and drawn with turtle graphics
+  `X -> F+[[X]-X]-F[-FX]+X`, expanded 5 times and drawn with turtle graphics
   on a `<canvas>`. It grows from a seed to full size over ~14 seconds.
 - **Hand tracking** — click *Enable Hand Tracking* to load MediaPipe's
   HandLandmarker (from CDN, runs fully in the browser):
