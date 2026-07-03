@@ -596,9 +596,10 @@ const flowerSpritesYellow = createFlowerSprites(48, 56, 60);
 const flowerSpritesBlue = createFlowerSprites(200, 190, 185);
 const flowerSpritesRed = createFlowerSprites(340, 355, 10);
 
-// Shared radius formula so drawing and the collision solver always agree
+// Shared radius formula so drawing and the collision solver always agree.
+// Sized from the live viewport so resizes and rotations adapt.
 function flowerRadius(seed, bloom, reveal, sizeMul) {
-  const baseSize = isMobile ? 17 : 26;
+  const baseSize = W < 768 ? 17 : 26;
   return (baseSize + (seed * 9) % 15) * sizeMul * (0.25 + bloom * 0.75) * reveal;
 }
 
@@ -738,7 +739,7 @@ function drawPlant(time, growth, startX, startY, startAng, baseSegLen, plant) {
       if (s === 2) {
         const leafSide = (segIdx % 2 === 0) ? 1 : -1;
         const leafAng = curAng + leafSide * (Math.PI / 3.2 + MOTION * 0.08 * Math.sin(time * 0.001 + segIdx));
-        const baseLeafSize = isMobile ? 14 : 22;
+        const baseLeafSize = W < 768 ? 14 : 22;
         const leafSize = baseLeafSize * (1 - depth * 0.18) * lenMul;
         drawLeaf(curX, curY, leafAng, leafSize, input.bloom);
       }
@@ -910,6 +911,14 @@ function refreshUiBoxes() {
   uiBoxesDirty = false;
 }
 
+// Flowers must never get cut off by the screen edge, even fully bloomed.
+// Sprites paint ~1.35x beyond the petal radius, so clamp with that extent.
+function clampToViewport(f) {
+  const ext = f.r * 1.35 + 6;
+  f.x = Math.max(ext, Math.min(W - ext, f.x));
+  f.y = Math.max(ext, Math.min(H - ext, f.y));
+}
+
 // Push a circle out of every cached panel rect
 function pushOutOfBoxes(f) {
   for (const b of uiBoxes) {
@@ -918,7 +927,7 @@ function pushOutOfBoxes(f) {
     const dx = f.x - cx;
     const dy = f.y - cy;
     const d = Math.hypot(dx, dy);
-    const pad = f.r * 0.7 + 6; // glass is translucent, a slight petal overlap is fine
+    const pad = f.r * 1.15 + 8; // petals paint beyond r — keep them clear of the glass
     if (d === 0) {
       // Center is inside the panel — exit through the nearest edge
       const dl = f.x - b.left, dr = b.right - f.x, dt = f.y - b.top, db = b.bottom - f.y;
@@ -962,16 +971,20 @@ function render(t) {
   const raw = Math.min(1, t / GROW_DURATION);
   const growth = 1 - Math.pow(1 - raw, 3);
 
-  // Anchor points per plant, tuned separately for the vertical mobile
-  // viewport and the wide desktop one
-  const anchors = isMobile ? {
-    yellow: { x: W * 0.5,  y: H * 1.01, ang: -Math.PI / 2,               len: Math.min(W, H) / 5.8 },
-    blue:   { x: -10,      y: H * 0.42, ang: -Math.PI / 24,              len: Math.min(W, H) / 6.4 },
-    red:    { x: W * 0.75, y: -10,      ang: Math.PI * 0.55,             len: Math.min(W, H) / 6.0 },
+  // Anchor points per plant, decided by the actual aspect ratio so window
+  // resizes and rotations relayout live. Each bouquet owns a region:
+  // yellow rises from the bottom into the center, blue reaches in from the
+  // left, red hangs from the top on the other side. Lengths are sized so
+  // the three regions together cover most of the free space.
+  const portrait = H > W * 1.15;
+  const anchors = portrait ? {
+    yellow: { x: W * 0.50, y: H * 1.02, ang: -Math.PI / 2,               len: H / 6.2 },
+    blue:   { x: -10,      y: H * 0.44, ang: Math.PI / 40,               len: W / 3.2 },
+    red:    { x: W * 0.72, y: -10,      ang: Math.PI * 0.55,             len: H / 7.9 },
   } : {
-    yellow: { x: W * 0.5,  y: H * 1.01, ang: -Math.PI / 2,               len: Math.min(W, H) / 5.5 },
-    blue:   { x: -10,      y: H * 0.5,  ang: -Math.PI / 18,              len: Math.min(W, H) / 6.2 },
-    red:    { x: W * 0.65, y: -10,      ang: Math.PI / 2 + Math.PI / 18, len: Math.min(W, H) / 5.8 },
+    yellow: { x: W * 0.47, y: H * 1.02, ang: -Math.PI / 2,               len: H / 4.6 },
+    blue:   { x: -10,      y: H * 0.45, ang: -Math.PI / 22,              len: H / 4.6 },
+    red:    { x: W * 0.74, y: -10,      ang: Math.PI / 2 + Math.PI / 40, len: H / 5.0 },
   };
 
   // Draw the plants back-to-front (PLANT_STYLES order) and collect blossoms
@@ -1014,6 +1027,7 @@ function render(t) {
         }
       }
       pushOutOfBoxes(f1);
+      clampToViewport(f1);
     }
   }
 
