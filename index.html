@@ -60,15 +60,11 @@
     line-height: 1.55;
   }
 
-  /* ---------- Live readouts (Grow / Bloom / Smile) ---------- */
+  /* ---------- Live readouts (Grow / Bloom / Smile), inside the hud ---------- */
   .readouts {
-    position: fixed;
-    top: 24px;
-    right: 26px;
-    z-index: 10;
-    padding: 16px 20px;
-    width: 220px;
-    pointer-events: none;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
   }
   .readout { margin-bottom: 12px; }
   .readout:last-child { margin-bottom: 0; }
@@ -181,16 +177,10 @@
       margin-top: 4px;
     }
     .readouts {
-      top: auto;
-      bottom: 84px;
-      left: 16px;
-      right: 16px;
-      width: auto;
-      padding: 10px 14px;
-      border-radius: 14px;
       display: flex;
       gap: 12px;
-      pointer-events: none;
+      margin-top: 10px;
+      padding-top: 10px;
     }
     .readout {
       flex: 1;
@@ -235,20 +225,19 @@
 <div class="hud glass">
   <h1>Interactive Flower</h1>
   <p>A bouquet that grows, sways and blooms in response to your hand or smile.</p>
-</div>
-
-<div class="readouts glass">
-  <div class="readout">
-    <div class="row"><span>Grow</span><span class="val" id="growVal">0.00</span></div>
-    <div class="bar"><div class="fill" id="growFill"></div></div>
-  </div>
-  <div class="readout">
-    <div class="row"><span>Bloom</span><span class="val" id="bloomVal">0.00</span></div>
-    <div class="bar"><div class="fill" id="bloomFill"></div></div>
-  </div>
-  <div class="readout">
-    <div class="row"><span>Smile</span><span class="val" id="smileVal">0.00</span></div>
-    <div class="bar"><div class="fill" id="smileFill"></div></div>
+  <div class="readouts">
+    <div class="readout">
+      <div class="row"><span>Grow</span><span class="val" id="growVal">0.00</span></div>
+      <div class="bar"><div class="fill" id="growFill"></div></div>
+    </div>
+    <div class="readout">
+      <div class="row"><span>Bloom</span><span class="val" id="bloomVal">0.00</span></div>
+      <div class="bar"><div class="fill" id="bloomFill"></div></div>
+    </div>
+    <div class="readout">
+      <div class="row"><span>Smile</span><span class="val" id="smileVal">0.00</span></div>
+      <div class="bar"><div class="fill" id="smileFill"></div></div>
+    </div>
   </div>
   <div class="hint">
     <div><b>Hand left / right</b> — wind</div>
@@ -727,74 +716,41 @@ function drawFlower(f, time) {
 /* ============================================================
    5. LEAVES — serrated blade, petiole, veins, gravity droop
    ============================================================ */
-function drawLeaf(g, x, y, baseAng, baseSize, depth) {
-  // Leaves bloom too: unfurl from a sliver to full size with the bloom
-  const size = baseSize * (0.35 + input.bloom * 0.65);
-  if (size < 2) return;
-
-  // Droop: blend the natural angle toward straight down (+PI/2)
-  const down = Math.PI / 2;
-  let diff = down - baseAng;
-  while (diff > Math.PI) diff -= Math.PI * 2;
-  while (diff < -Math.PI) diff += Math.PI * 2;
-  const ang = baseAng + diff * 0.15;
-
+// The original smooth leaf: soft glow pass, simple curved blade, one vein.
+// Leaves bloom too — they unfurl from a sliver to full size with the bloom.
+function drawLeaf(g, x, y, ang, size) {
   g.save();
   g.translate(x, y);
   g.rotate(ang);
+  const scale = size * (0.35 + input.bloom * 0.65);
+  g.scale(scale / 15, scale / 15);
 
-  // Petiole — the little stalk connecting leaf to stem
-  const pet = size * 0.35;
-  g.strokeStyle = "hsla(130, 80%, 42%, 0.9)";
-  g.lineWidth = 1.2;
+  // Glow pass
+  g.strokeStyle = "rgba(96, 255, 140, 0.18)";
+  g.lineWidth = 6;
   g.beginPath();
   g.moveTo(0, 0);
-  g.lineTo(pet, 0);
+  g.quadraticCurveTo(10, -10, 20, 0);
+  g.quadraticCurveTo(10, 10, 0, 0);
   g.stroke();
-  g.translate(pet, 0);
 
-  // Serrated blade: sample the leaf curve, pull every other point inward
-  const L = size;
-  const Wd = size * 0.33;
-  const N = 8;
+  // Fill pass
+  const grad = g.createLinearGradient(0, 0, 20, 0);
+  grad.addColorStop(0, "rgba(45, 180, 80, 0.85)");
+  grad.addColorStop(1, "rgba(100, 240, 130, 0.9)");
+  g.fillStyle = grad;
   g.beginPath();
   g.moveTo(0, 0);
-  for (let k = 1; k <= N; k++) {
-    const tx = L * k / N;
-    let ty = -Wd * Math.sin(Math.PI * k / N);
-    if (k % 2 === 1 && k < N) ty *= 0.80;
-    g.lineTo(tx, ty);
-  }
-  for (let k = N - 1; k >= 0; k--) {
-    const tx = L * k / N;
-    let ty = Wd * Math.sin(Math.PI * k / N);
-    if (k % 2 === 1 && k > 0) ty *= 0.80;
-    g.lineTo(tx, ty);
-  }
-  g.closePath();
-  const grad = g.createLinearGradient(0, 0, L, 0);
-  grad.addColorStop(0, "rgba(45, 180, 80, 0.9)");
-  grad.addColorStop(1, "rgba(100, 240, 130, 0.92)");
-  g.fillStyle = grad;
+  g.quadraticCurveTo(10, -8, 20, 0);
+  g.quadraticCurveTo(10, 8, 0, 0);
   g.fill();
 
-  // Lit edge toward the sun
-  g.strokeStyle = "hsla(140, 90%, 75%, 0.5)";
-  g.lineWidth = 0.8;
-  g.stroke();
-
-  // Veins: midrib plus three pairs
+  // Center vein
   g.strokeStyle = "rgba(220, 255, 230, 0.55)";
-  g.lineWidth = 0.7;
+  g.lineWidth = 1;
   g.beginPath();
   g.moveTo(0, 0);
-  g.lineTo(L * 0.92, 0);
-  for (let k = 1; k <= 3; k++) {
-    const bx = L * k / 4;
-    const vy = Wd * Math.sin(Math.PI * k / 4) * 0.6;
-    g.moveTo(bx, 0); g.lineTo(bx + L * 0.1, -vy);
-    g.moveTo(bx, 0); g.lineTo(bx + L * 0.1, vy);
-  }
+  g.lineTo(16, 0);
   g.stroke();
 
   g.restore();
@@ -890,12 +846,14 @@ function drawPlant(g, time, dtn, growth, startX, startY, startAng, baseSegLen, p
       g.lineTo(nx + LIGHT.x * 0.9, ny + LIGHT.y * 0.9);
       g.stroke();
 
-      // One leaf partway up each arm, alternating sides like a real stem
-      // (the trunk stays bare — tiny leaves there read as noise)
-      if (s === 2 && depth > 0) {
+      // One leaf partway up each stem section, alternating sides
+      if (s === 2) {
+        const segIdx = depth * SUBSTEPS + s;
         const side = (n.id % 2 === 0) ? 1 : -1;
-        const baseLeafSize = (W < 768 ? 19 : 30) * (1 - (depth - 1) * 0.15);
-        drawLeaf(g, curX, curY, curAng + side * Math.PI / 2.7, baseLeafSize, depth);
+        const leafAng = curAng + side * (Math.PI / 3.2 + MOTION * 0.08 * Math.sin(time * 0.001 + segIdx));
+        const leafMul = (depth === 0) ? 1.45 : (1.0 - depth * 0.1);
+        const baseLeafSize = (W < 768 ? 14 : 22) * (1 - depth * 0.18) * leafMul;
+        drawLeaf(g, curX, curY, leafAng, baseLeafSize);
       }
 
       curX = nx;
@@ -1097,7 +1055,7 @@ window.addEventListener("resize", () => { uiBoxesDirty = true; });
 
 function refreshUiBoxes() {
   uiBoxes = [];
-  for (const sel of [".hud", ".readouts", ".controls"]) {
+  for (const sel of [".hud", ".controls"]) {
     const el = document.querySelector(sel);
     if (el) {
       const rect = el.getBoundingClientRect();
@@ -1189,11 +1147,11 @@ function render(t) {
   const anchors = portrait ? {
     yellow: { x: W * 0.50, y: H * 1.02, ang: -Math.PI / 2,               len: H / 6.2 },
     blue:   { x: -10,      y: H * 0.44, ang: Math.PI / 40,               len: W / 3.2 },
-    red:    { x: W * 0.72, y: -10,      ang: Math.PI * 0.55,             len: H / 7.9 },
+    red:    { x: W * 0.62, y: -10,      ang: Math.PI * 0.55,             len: H / 7.9 },
   } : {
-    yellow: { x: W * 0.47, y: H * 1.02, ang: -Math.PI / 2,               len: H / 4.6 },
-    blue:   { x: -10,      y: H * 0.45, ang: -Math.PI / 22,              len: H / 4.6 },
-    red:    { x: W * 0.74, y: -10,      ang: Math.PI / 2 + Math.PI / 40, len: H / 5.0 },
+    yellow: { x: W * 0.44, y: H * 1.02, ang: -Math.PI / 2,               len: H / 4.6 },
+    blue:   { x: -10,      y: H * 0.56, ang: -Math.PI / 60,              len: H / 4.8 },
+    red:    { x: W * 0.72, y: -10,      ang: Math.PI / 2 + Math.PI / 40, len: H / 5.0 },
   };
 
   // Draw the plants back-to-front. The blue plant renders to an offscreen
