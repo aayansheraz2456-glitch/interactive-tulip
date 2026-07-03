@@ -1,24 +1,32 @@
 # Interactive Flower
 
-A web recreation of the TouchDesigner "Interactive Flower" concept — a plant grown
-from an **L-system** grammar that sways and blooms in response to your hand,
-tracked through the webcam with **MediaPipe**.
+A web recreation of the TouchDesigner "Interactive Flower" concept — three
+L-system bouquets that grow, sway and bloom in response to your hand or your
+smile, tracked through the webcam with **MediaPipe**.
 
 ## How it works
 
-- **L-system** — the bouquet comes from the branching grammar
-  `X -> F[+X][-X]`, expanded 4 times and drawn with turtle graphics on a
-  `<canvas>`. Every leftover `X` is a branch tip that gets a glowing lotus
-  flower (pre-rendered sprite). It grows from a seed over ~14 seconds.
-- **Look** — glowing gold-orange lotus heads on neon-blue stems over a warm
-  sunset gradient, with glassmorphism UI panels and live Grow / Bloom
-  readouts.
-- **Hand tracking** — click *Enable Hand Tracking* to load MediaPipe's
-  HandLandmarker (from CDN, runs fully in the browser):
-  - Move your hand **left / right** → wind blows through the plant
-  - **Pinch** your thumb and index finger **open / closed** → flowers bloom / close
-- **Mouse fallback** — without a camera, mouse X controls wind and mouse Y
-  controls bloom.
+- **L-system** — each plant comes from the grammar
+  `A -> F[+B][B][-B]`, `B -> F[+T][-T]`, `T -> FC`, expanded 3 times. The
+  sentence is parsed once into a branch tree and drawn with turtle graphics
+  on a `<canvas>`; every `C` is a blossom tip. Plants grow depth by depth
+  over ~14 seconds, and each of the three plants gets its own deterministic
+  jitter seed so no two look alike.
+- **Three layered plants** — a yellow bouquet rising from below, a red one
+  hanging from the top, and a blue one reaching in from the left. Back
+  layers render smaller and dimmer for a depth-of-field feel.
+- **Look** — glowing lotus heads on neon-green stems with leaves, over a
+  warm sunset gradient, with glassmorphism UI panels and live
+  Grow / Bloom / Smile readouts. A relaxation solver keeps flowers from
+  overlapping each other and the UI panels. When the bloom closes, petals
+  flutter down.
+- **Hand & face tracking** — click *Enable Hand Tracking* to load MediaPipe's
+  HandLandmarker and FaceLandmarker (from CDN, runs fully in the browser):
+  - Move your hand **left / right** → wind blows through the plants
+  - **Pinch** thumb and index finger, or **smile** → flowers bloom / close
+- **Fallbacks** — mouse X/Y controls wind/bloom on desktop; on touch devices
+  drag a finger (X = wind, Y = bloom) or tilt the phone for wind.
+- Respects `prefers-reduced-motion` by damping the ambient sway.
 
 ## Run it
 
@@ -30,5 +38,5 @@ Open `index.html` in a browser, or serve the folder:
 npx serve .
 ```
 
-Note: hand tracking needs camera permission, which browsers only grant on
-`localhost` or HTTPS (fine for shared hosting).
+Note: hand/face tracking needs camera permission, which browsers only grant
+on `localhost` or HTTPS (fine for shared hosting).

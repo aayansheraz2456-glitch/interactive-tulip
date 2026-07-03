@@ -3,6 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#3a3f6e">
+<meta property="og:title" content="Interactive Flower — L-System Bouquet">
+<meta property="og:description" content="A glowing L-system bouquet that grows, sways and blooms with your hand, your smile, or the mouse. Canvas + MediaPipe, no build step.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Ccircle%20cx='16'%20cy='8'%20r='6'%20fill='%23ffb45e'/%3E%3Ccircle%20cx='8'%20cy='18'%20r='6'%20fill='%23ffb45e'/%3E%3Ccircle%20cx='24'%20cy='18'%20r='6'%20fill='%23ffb45e'/%3E%3Ccircle%20cx='12'%20cy='26'%20r='6'%20fill='%23ff8f66'/%3E%3Ccircle%20cx='20'%20cy='26'%20r='6'%20fill='%23ff8f66'/%3E%3Ccircle%20cx='16'%20cy='17'%20r='5'%20fill='%23fff3c4'/%3E%3C/svg%3E">
 <title>Interactive Flower — L-Systems + MediaPipe</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -155,6 +160,72 @@
     pointer-events: none;
   }
   #camView.on { opacity: 0.9; }
+
+  /* ---------- Mobile Responsiveness ---------- */
+  @media (max-width: 768px) {
+    .hud {
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      max-width: none;
+      padding: 12px 16px;
+      border-radius: 14px;
+      text-align: center;
+    }
+    .hud h1 {
+      font-size: 1.15rem;
+      letter-spacing: 0.1em;
+    }
+    .hud p {
+      font-size: 0.68rem;
+      margin-top: 4px;
+    }
+    .readouts {
+      top: auto;
+      bottom: 84px;
+      left: 16px;
+      right: 16px;
+      width: auto;
+      padding: 10px 14px;
+      border-radius: 14px;
+      display: flex;
+      gap: 12px;
+      pointer-events: none;
+    }
+    .readout {
+      flex: 1;
+      margin-bottom: 0;
+    }
+    .readout .row {
+      font-size: 0.65rem;
+      margin-bottom: 4px;
+    }
+    .readout .bar {
+      height: 4px;
+    }
+    .hint {
+      display: none;
+    }
+    .controls {
+      bottom: 16px;
+      left: 16px;
+      right: 16px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      justify-content: center;
+      gap: 10px;
+    }
+    #camBtn {
+      padding: 8px 16px;
+      font-size: 0.7rem;
+    }
+    #status {
+      font-size: 0.65rem;
+    }
+    #camView {
+      display: none !important;
+    }
+  }
 </style>
 </head>
 <body>
@@ -163,7 +234,7 @@
 
 <div class="hud glass">
   <h1>Interactive Flower</h1>
-  <p>An L-system bouquet that grows, sways and blooms in response to your hand.</p>
+  <p>A bouquet that grows, sways and blooms in response to your hand or smile.</p>
 </div>
 
 <div class="readouts glass">
@@ -175,9 +246,13 @@
     <div class="row"><span>Bloom</span><span class="val" id="bloomVal">0.00</span></div>
     <div class="bar"><div class="fill" id="bloomFill"></div></div>
   </div>
+  <div class="readout">
+    <div class="row"><span>Smile</span><span class="val" id="smileVal">0.00</span></div>
+    <div class="bar"><div class="fill" id="smileFill"></div></div>
+  </div>
   <div class="hint">
     <div><b>Hand left / right</b> — wind</div>
-    <div><b>Pinch open / close</b> — bloom</div>
+    <div><b>Pinch or Smile</b> — bloom</div>
     <div><b>No camera?</b> Mouse works too</div>
   </div>
 </div>
@@ -191,16 +266,19 @@
 
 <script type="module">
 /* ============================================================
-   1. L-SYSTEM — a sparse bouquet grammar
-   Axiom: X
-   Rules: X -> F[+X][-X]   (binary branching)
-          F -> FF          (older stems elongate)
-   Every X left in the final sentence is a branch tip = a flower.
+   1. L-SYSTEM — the bouquet grammar
+   Axiom: A
+   Rules: A -> F[+B][B][-B]   (trunk fans into three arms)
+          B -> F[+T][-T]      (each arm forks in two)
+          T -> FC             (a final stem ending in a blossom C)
+   The sentence is expanded once, parsed into a branch tree, and
+   the renderer walks that tree every frame.
    ============================================================ */
-const AXIOM = "X";
-const RULES = { X: "F[+X][-X]" };
-const ITERATIONS = 4;
-const BASE_ANGLE = 30 * Math.PI / 180;
+const AXIOM = "A";
+const RULES = { A: "F[+B][B][-B]", B: "F[+T][-T]", T: "FC" };
+const ITERATIONS = 3;
+const MAX_DEPTH = 2;                                   // bracket nesting depth
+const SPREADS = [42 * Math.PI / 180, 48 * Math.PI / 180]; // fan angle per depth
 const SUBSTEPS = 6; // each F is drawn as short sub-segments so stems curve
 
 function expand(axiom, rules, n) {
@@ -214,10 +292,32 @@ function expand(axiom, rules, n) {
 }
 const SENTENCE = expand(AXIOM, RULES, ITERATIONS);
 
-let TOTAL_SEGMENTS = 0;
-for (const ch of SENTENCE) if (ch === "F") TOTAL_SEGMENTS += SUBSTEPS;
+// Parse the sentence into a tree. Each F starts a node's stem, [ ] wrap a
+// child branch (+/- choose its lean, none means the middle arm), and C
+// marks a blossom at the node's tip.
+const PLANT_TREE = (() => {
+  let i = 0, nextId = 0;
+  function node(dir, depth) {
+    const n = { dir, depth, id: nextId++, children: [], tip: false };
+    while (i < SENTENCE.length) {
+      const ch = SENTENCE[i];
+      if (ch === "C") { n.tip = true; i++; }
+      else if (ch === "[") {
+        i++;
+        let childDir = 0;
+        if (SENTENCE[i] === "+") { childDir = 1; i++; }
+        else if (SENTENCE[i] === "-") { childDir = -1; i++; }
+        n.children.push(node(childDir, depth + 1));
+      }
+      else if (ch === "]") { i++; return n; }
+      else i++; // F advances the stem; it is implicit in every node
+    }
+    return n;
+  }
+  return node(0, 0);
+})();
 
-// Deterministic per-branch variation, so every stem has its own height
+// Deterministic per-branch variation, so every stem has its own personality
 function hash(n) {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return x - Math.floor(x);
@@ -246,16 +346,42 @@ resize();
    wind  : -1 .. 1   (hand/mouse x position)
    bloom :  0 .. 1   (pinch distance / mouse y)
    ============================================================ */
+const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth < 768;
+
+// Damp autonomous sway (not user-driven lean) for reduced-motion users
+const MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0.15 : 1;
+
 const input = {
   wind: 0, bloom: 0.6,
   targetWind: 0, targetBloom: 0.6,
   handActive: false,
+  faceActive: false,
+  smileVal: 0,
 };
 
 window.addEventListener("mousemove", (e) => {
-  if (input.handActive) return;
+  if (input.handActive || input.faceActive) return;
   input.targetWind = (e.clientX / W) * 2 - 1;
   input.targetBloom = 1 - e.clientY / H;
+});
+
+let lastTouchTime = 0;
+window.addEventListener("touchmove", (e) => {
+  if (input.handActive || input.faceActive) return;
+  if (e.touches && e.touches.length > 0) {
+    const t0 = e.touches[0];
+    input.targetWind = (t0.clientX / W) * 2 - 1;
+    input.targetBloom = 1 - t0.clientY / H;
+    lastTouchTime = performance.now();
+  }
+}, { passive: true });
+
+// Tilt-to-wind where orientation events fire without a permission prompt
+// (Android). Touch stays the priority input for a few seconds after use.
+window.addEventListener("deviceorientation", (e) => {
+  if (input.handActive || input.faceActive) return;
+  if (e.gamma === null || performance.now() - lastTouchTime < 3000) return;
+  input.targetWind = Math.max(-1, Math.min(1, e.gamma / 35));
 });
 
 const statusEl = document.getElementById("status");
@@ -263,28 +389,51 @@ const camBtn = document.getElementById("camBtn");
 const camView = document.getElementById("camView");
 const growVal = document.getElementById("growVal");
 const bloomVal = document.getElementById("bloomVal");
+const smileVal = document.getElementById("smileVal");
 const growFill = document.getElementById("growFill");
 const bloomFill = document.getElementById("bloomFill");
+const smileFill = document.getElementById("smileFill");
+
+// Text nodes trigger layout — only touch the DOM when the text changes
+let lastStatus = "";
+function setStatus(text) {
+  if (text !== lastStatus) {
+    lastStatus = text;
+    statusEl.textContent = text;
+  }
+}
 
 camBtn.addEventListener("click", async () => {
   camBtn.disabled = true;
-  statusEl.textContent = "Loading hand tracker...";
+  setStatus("Loading trackers...");
   try {
     const vision = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14");
-    const { HandLandmarker, FilesetResolver } = vision;
+    const { HandLandmarker, FaceLandmarker, FilesetResolver } = vision;
 
     const fileset = await FilesetResolver.forVisionTasks(
       "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
     );
-    const landmarker = await HandLandmarker.createFromOptions(fileset, {
-      baseOptions: {
-        modelAssetPath:
-          "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-        delegate: "GPU",
-      },
-      runningMode: "VIDEO",
-      numHands: 1,
-    });
+    const [landmarker, faceLandmarker] = await Promise.all([
+      HandLandmarker.createFromOptions(fileset, {
+        baseOptions: {
+          modelAssetPath:
+            "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+          delegate: "GPU",
+        },
+        runningMode: "VIDEO",
+        numHands: 1,
+      }),
+      FaceLandmarker.createFromOptions(fileset, {
+        baseOptions: {
+          modelAssetPath:
+            "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+          delegate: "GPU",
+        },
+        outputFaceBlendshapes: true,
+        runningMode: "VIDEO",
+        numFaces: 1,
+      })
+    ]);
 
     const stream = await navigator.mediaDevices.getUserMedia({
       video: { width: 640, height: 480 },
@@ -294,28 +443,61 @@ camBtn.addEventListener("click", async () => {
     await camView.play();
 
     camBtn.style.display = "none";
-    statusEl.textContent = "Hand tracking live";
+    setStatus("Hand & Face tracking live");
     statusEl.classList.add("live");
 
     let lastVideoTime = -1;
+    let frameCount = 0;
+    let lastPinchBloom = 0.6;
+    let lastSmileBloom = 0.6;
+
     function track() {
       if (camView.currentTime !== lastVideoTime) {
         lastVideoTime = camView.currentTime;
-        const result = landmarker.detectForVideo(camView, performance.now());
-        if (result.landmarks && result.landmarks.length > 0) {
-          const lm = result.landmarks[0];
-          input.handActive = true;
-          // Wrist x drives wind. Video is mirrored, so invert.
-          input.targetWind = (1 - lm[0].x) * 2 - 1;
-          // Thumb tip (4) to index tip (8) distance drives bloom.
-          const dx = lm[4].x - lm[8].x;
-          const dy = lm[4].y - lm[8].y;
-          const pinch = Math.hypot(dx, dy);
-          input.targetBloom = Math.min(1, Math.max(0, (pinch - 0.03) / 0.22));
-          statusEl.textContent = "Hand tracking live";
+        const timestamp = performance.now();
+        frameCount++;
+
+        if (frameCount % 2 === 0) {
+          const result = landmarker.detectForVideo(camView, timestamp);
+          if (result.landmarks && result.landmarks.length > 0) {
+            input.handActive = true;
+            const lm = result.landmarks[0];
+            input.targetWind = (1 - lm[0].x) * 2 - 1;
+            const dx = lm[4].x - lm[8].x;
+            const dy = lm[4].y - lm[8].y;
+            const pinch = Math.hypot(dx, dy);
+            lastPinchBloom = Math.min(1, Math.max(0, (pinch - 0.03) / 0.22));
+          } else {
+            input.handActive = false;
+          }
         } else {
-          input.handActive = false;
-          statusEl.textContent = "Show your hand to the camera";
+          const faceResult = faceLandmarker.detectForVideo(camView, timestamp);
+          if (faceResult.faceBlendshapes && faceResult.faceBlendshapes.length > 0) {
+            input.faceActive = true;
+            const blendshapes = faceResult.faceBlendshapes[0].categories;
+            const smileLeft = blendshapes.find(c => c.categoryName === "mouthSmileLeft")?.score || 0;
+            const smileRight = blendshapes.find(c => c.categoryName === "mouthSmileRight")?.score || 0;
+            const smile = (smileLeft + smileRight) / 2;
+            lastSmileBloom = Math.min(1, Math.max(0, (smile - 0.08) / 0.52));
+          } else {
+            input.faceActive = false;
+          }
+        }
+        input.smileVal = input.faceActive ? lastSmileBloom : 0;
+
+        if (input.handActive || input.faceActive) {
+          if (input.handActive && input.faceActive) {
+            input.targetBloom = Math.max(lastPinchBloom, lastSmileBloom);
+            setStatus("Hand + Face tracking live");
+          } else if (input.handActive) {
+            input.targetBloom = lastPinchBloom;
+            setStatus("Hand tracking active (pinch to bloom)");
+          } else {
+            input.targetBloom = lastSmileBloom;
+            setStatus("Face tracking active (smile to bloom)");
+          }
+        } else {
+          setStatus("Show your hand or face to the camera");
         }
       }
       requestAnimationFrame(track);
@@ -323,8 +505,8 @@ camBtn.addEventListener("click", async () => {
     track();
   } catch (err) {
     camBtn.disabled = false;
-    statusEl.textContent = "Camera unavailable — using mouse";
-    console.error("Hand tracking failed:", err);
+    setStatus("Camera unavailable — using mouse");
+    console.error("Camera tracking failed:", err);
   }
 });
 
@@ -357,56 +539,71 @@ function petalRing(o, count, len, halfW, offset, colorAt) {
   }
 }
 
-const flowerSprites = Array.from({ length: 6 }, (_, s) => {
-  const off = document.createElement("canvas");
-  off.width = off.height = SPRITE;
-  const o = off.getContext("2d");
-  o.translate(C, C);
-
-  const petals = 11 + (s % 3);
-  const step = Math.PI * 2 / petals;
-
-  // Outer ring: burnt orange, darker at the base
-  petalRing(o, petals, 112, 24, 0, () => [
-    `hsla(${12 + s * 3}, 82%, 38%, 0.95)`,
-    `hsla(${22 + s * 3}, 95%, 58%, 0.95)`,
-  ]);
-  // Inner ring: bright gold, offset half a step so petals interleave
-  petalRing(o, petals, 78, 19, step / 2, () => [
-    "hsla(32, 100%, 62%, 0.95)",
-    "hsla(45, 100%, 78%, 0.98)",
-  ]);
-
-  // White-hot core
-  const core = o.createRadialGradient(0, 0, 0, 0, 0, 34);
-  core.addColorStop(0, "hsla(48, 100%, 96%, 1)");
-  core.addColorStop(0.45, "hsla(42, 100%, 78%, 0.9)");
-  core.addColorStop(1, "hsla(30, 100%, 60%, 0)");
-  o.fillStyle = core;
-  o.beginPath();
-  o.arc(0, 0, 34, 0, Math.PI * 2);
-  o.fill();
-
-  return off;
-});
-
-// Soft halo drawn behind every flower with additive blending
-const glowSprite = (() => {
+// Glow sprite generator
+function createGlowSprite(hue) {
   const off = document.createElement("canvas");
   off.width = off.height = SPRITE;
   const o = off.getContext("2d");
   const g = o.createRadialGradient(C, C, 0, C, C, C);
-  g.addColorStop(0, "hsla(35, 100%, 68%, 0.55)");
-  g.addColorStop(0.4, "hsla(28, 100%, 60%, 0.22)");
-  g.addColorStop(1, "hsla(25, 100%, 55%, 0)");
+  g.addColorStop(0, `hsla(${hue}, 100%, 68%, 0.55)`);
+  g.addColorStop(0.4, `hsla(${hue - 7}, 100%, 60%, 0.22)`);
+  g.addColorStop(1, `hsla(${hue - 10}, 100%, 55%, 0)`);
   o.fillStyle = g;
   o.fillRect(0, 0, SPRITE, SPRITE);
   return off;
-})();
+}
+const glowSpriteYellow = createGlowSprite(55);
+const glowSpriteBlue = createGlowSprite(210);
+const glowSpriteRed = createGlowSprite(350);
 
-function drawFlower(x, y, time, seed, bloom, reveal) {
-  // reveal: 0..1 — the flower scales in once its branch has grown
-  const size = (42 + (seed * 13) % 30) * (0.2 + bloom * 0.9) * reveal;
+// Flower sprite generator
+function createFlowerSprites(hueBase, innerHueBase, coreHueBase) {
+  return Array.from({ length: 6 }, (_, s) => {
+    const off = document.createElement("canvas");
+    off.width = off.height = SPRITE;
+    const o = off.getContext("2d");
+    o.translate(C, C);
+
+    const petals = 11 + (s % 3);
+    const step = Math.PI * 2 / petals;
+
+    // Outer ring
+    petalRing(o, petals, 112, 24, 0, () => [
+      `hsla(${hueBase + s * 3}, 82%, 38%, 0.95)`,
+      `hsla(${hueBase + 10 + s * 3}, 95%, 58%, 0.95)`,
+    ]);
+    // Inner ring
+    petalRing(o, petals, 78, 19, step / 2, () => [
+      `hsla(${innerHueBase}, 100%, 62%, 0.95)`,
+      `hsla(${innerHueBase + 13}, 100%, 78%, 0.98)`,
+    ]);
+
+    // White-hot core
+    const core = o.createRadialGradient(0, 0, 0, 0, 0, 34);
+    core.addColorStop(0, `hsla(${coreHueBase}, 100%, 96%, 1)`);
+    core.addColorStop(0.45, `hsla(${coreHueBase - 6}, 100%, 78%, 0.9)`);
+    core.addColorStop(1, `hsla(${coreHueBase - 18}, 100%, 60%, 0)`);
+    o.fillStyle = core;
+    o.beginPath();
+    o.arc(0, 0, 34, 0, Math.PI * 2);
+    o.fill();
+
+    return off;
+  });
+}
+
+const flowerSpritesYellow = createFlowerSprites(48, 56, 60);
+const flowerSpritesBlue = createFlowerSprites(200, 190, 185);
+const flowerSpritesRed = createFlowerSprites(340, 355, 10);
+
+// Shared radius formula so drawing and the collision solver always agree
+function flowerRadius(seed, bloom, reveal, sizeMul) {
+  const baseSize = isMobile ? 17 : 26;
+  return (baseSize + (seed * 9) % 15) * sizeMul * (0.25 + bloom * 0.75) * reveal;
+}
+
+function drawFlower(x, y, time, seed, bloom, reveal, plant) {
+  const size = flowerRadius(seed, bloom, reveal, plant.sizeMul);
   if (size < 1) return;
   const scale = size / (SPRITE / 2.6);
 
@@ -415,109 +612,170 @@ function drawFlower(x, y, time, seed, bloom, reveal) {
 
   ctx.globalCompositeOperation = "lighter";
   const gs = scale * 2.1;
-  ctx.globalAlpha = 0.35 + bloom * 0.55;
-  ctx.drawImage(glowSprite, -C * gs, -C * gs, SPRITE * gs, SPRITE * gs);
+  ctx.globalAlpha = (0.35 + bloom * 0.55) * plant.glowMul;
+
+  let glowSp = glowSpriteYellow;
+  let flowerSps = flowerSpritesYellow;
+  if (plant.colorType === 'blue') {
+    glowSp = glowSpriteBlue;
+    flowerSps = flowerSpritesBlue;
+  } else if (plant.colorType === 'red') {
+    glowSp = glowSpriteRed;
+    flowerSps = flowerSpritesRed;
+  }
+
+  ctx.drawImage(glowSp, -C * gs, -C * gs, SPRITE * gs, SPRITE * gs);
 
   ctx.globalCompositeOperation = "source-over";
-  ctx.globalAlpha = Math.min(1, 0.55 + bloom * 0.5) * reveal;
-  ctx.rotate(Math.sin(time * 0.0003 + seed * 2.1) * 0.12 + seed);
+  ctx.globalAlpha = Math.min(1, 0.55 + bloom * 0.5) * reveal * plant.alphaMul;
+  ctx.rotate(MOTION * Math.sin(time * 0.0003 + seed * 2.1) * 0.12 + seed);
   ctx.scale(scale, scale);
-  ctx.drawImage(flowerSprites[seed % flowerSprites.length], -C, -C);
+  ctx.drawImage(flowerSps[seed % flowerSps.length], -C, -C);
+  ctx.restore();
+}
+
+function drawLeaf(x, y, ang, size, bloomVal) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(ang);
+  const scale = size * (0.35 + bloomVal * 0.65);
+  ctx.scale(scale / 15, scale / 15);
+  
+  // Glow pass
+  ctx.strokeStyle = "rgba(96, 255, 140, 0.18)";
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(10, -10, 20, 0);
+  ctx.quadraticCurveTo(10, 10, 0, 0);
+  ctx.stroke();
+
+  // Fill pass
+  const g = ctx.createLinearGradient(0, 0, 20, 0);
+  g.addColorStop(0, "rgba(45, 180, 80, 0.85)");
+  g.addColorStop(1, "rgba(100, 240, 130, 0.9)");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(10, -8, 20, 0);
+  ctx.quadraticCurveTo(10, 8, 0, 0);
+  ctx.fill();
+
+  // Center vein
+  ctx.strokeStyle = "rgba(220, 255, 230, 0.55)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(16, 0);
+  ctx.stroke();
+
   ctx.restore();
 }
 
 /* ============================================================
-   5. TURTLE RENDERER — glowing blue stems
+   5. TURTLE RENDERER — glowing stems
    ============================================================ */
 const startTime = performance.now();
 const GROW_DURATION = 14000; // ms for the bouquet to fully grow
 
-function drawPlant(time, growth) {
-  const revealed = growth * TOTAL_SEGMENTS;
-  const segLen = Math.min(W, H) / 4.7;
+let allBlossoms = [];
+
+function drawPlant(time, growth, startX, startY, startAng, baseSegLen, plant) {
   const breeze = input.wind;
+  ctx.globalAlpha = plant.layerAlpha; // back plants render dimmer for depth
 
-  let x = W / 2;
-  let y = H * 1.04; // trunk emerges from below the frame
-  let ang = -Math.PI / 2;
-  let depth = 0;
-  let lenMul = 1;
-  let hidden = false;
-  const stack = [];
+  // Walk the parsed L-system tree. Each node is one stem section (an F)
+  // plus its bracketed children; tips carry blossoms.
+  function walk(n, x, y, ang, len) {
+    const depth = n.depth;
+    const segmentGrowthStart = depth / (MAX_DEPTH + 1);
+    const segmentGrowthEnd = (depth + 1) / (MAX_DEPTH + 1);
 
-  let segIdx = 0;   // counts sub-segments, for growth reveal
-  let branchId = 0;
-  let tipIdx = 0;
+    let segGrowth = 0;
+    if (growth > segmentGrowthStart) {
+      segGrowth = Math.min(1, (growth - segmentGrowthStart) / (segmentGrowthEnd - segmentGrowthStart));
+    }
+    if (segGrowth <= 0) return;
 
-  // Flowers are collected and drawn after all stems, so halos never
-  // sit underneath stem lines.
-  const blossoms = [];
+    const stepLen = (len * segGrowth) / SUBSTEPS;
+    const core = Math.max(1.1, 3.4 - depth * 0.7);
+    const lenMul = (depth === 0) ? 1.45 : (1.0 - depth * 0.1);
+    const curlSeed = plant.seed * 31 + n.id;
 
-  ctx.lineCap = "round";
+    let curX = x;
+    let curY = y;
+    let curAng = ang;
 
-  for (let i = 0; i < SENTENCE.length; i++) {
-    const ch = SENTENCE[i];
+    for (let s = 0; s < SUBSTEPS; s++) {
+      const segIdx = depth * SUBSTEPS + s;
 
-    if (ch === "F") {
-      // One long stem section, drawn as SUBSTEPS short pieces that each
-      // bend a little — wind compounds toward the tips.
-      const len = segLen * (1.15 - depth * 0.18) * lenMul;
-      const step = len / SUBSTEPS;
-      const core = Math.max(1.1, 3.4 - depth * 0.55);
+      // Wind sway compounds towards the tips, flowing freely
+      const windFactor = 0.015 + depth * 0.012;
 
-      for (let sub = 0; sub < SUBSTEPS; sub++) {
-        segIdx++;
-        if (!hidden && segIdx > revealed) hidden = true;
+      // Natural curly vine wiggles (S-curve bends + static noise)
+      const vineCurl = 0.065 * Math.sin(s * 0.85 + curlSeed * 2.1)
+                     + 0.02 * Math.cos(segIdx * 0.6 + curlSeed * 3.4);
 
-        ang += breeze * (0.011 + 0.008 * Math.sin(time * 0.0012 + segIdx * 0.25))
-             + 0.0035 * Math.sin(time * 0.0007 + segIdx * 0.45)
-             + 0.006 * Math.sin(segIdx * 0.9 + branchId * 2.3); // static curve
+      curAng += breeze * windFactor
+              + MOTION * (breeze * 0.008 * Math.sin(time * 0.0012 + segIdx * 0.25)
+                        + 0.003 * Math.sin(time * 0.0006 + segIdx * 0.4))
+              + vineCurl;
 
-        const nx = x + Math.cos(ang) * step;
-        const ny = y + Math.sin(ang) * step;
+      const nx = curX + Math.cos(curAng) * stepLen;
+      const ny = curY + Math.sin(curAng) * stepLen;
 
-        if (!hidden) {
-          // Glow pass
-          ctx.strokeStyle = "rgba(96, 165, 255, 0.16)";
-          ctx.lineWidth = core * 4;
-          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(nx, ny); ctx.stroke();
-          // Bright core
-          ctx.strokeStyle = `hsla(${212 - depth * 4}, 100%, ${64 + depth * 4}%, 0.95)`;
-          ctx.lineWidth = core;
-          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(nx, ny); ctx.stroke();
-        }
-        x = nx; y = ny;
+      // Glow pass (Green)
+      ctx.strokeStyle = "rgba(96, 255, 140, 0.16)";
+      ctx.lineWidth = core * 4;
+      ctx.beginPath(); ctx.moveTo(curX, curY); ctx.lineTo(nx, ny); ctx.stroke();
+
+      // Bright core (Green)
+      ctx.strokeStyle = `hsla(${135 - depth * 6}, 100%, ${60 + depth * 4}%, 0.95)`;
+      ctx.lineWidth = core;
+      ctx.beginPath(); ctx.moveTo(curX, curY); ctx.lineTo(nx, ny); ctx.stroke();
+
+      // Draw leaf (with mobile-adaptive sizing)
+      if (s === 2) {
+        const leafSide = (segIdx % 2 === 0) ? 1 : -1;
+        const leafAng = curAng + leafSide * (Math.PI / 3.2 + MOTION * 0.08 * Math.sin(time * 0.001 + segIdx));
+        const baseLeafSize = isMobile ? 14 : 22;
+        const leafSize = baseLeafSize * (1 - depth * 0.18) * lenMul;
+        drawLeaf(curX, curY, leafAng, leafSize, input.bloom);
       }
 
-    } else if (ch === "+") {
-      ang += BASE_ANGLE + breeze * 0.05;
-    } else if (ch === "-") {
-      ang -= BASE_ANGLE + breeze * 0.05;
-    } else if (ch === "[") {
-      stack.push({ x, y, ang, depth, lenMul, hidden });
-      branchId++;
-      depth++;
-      // Every branch gets its own personality: length and a little skew
-      lenMul = 0.75 + hash(branchId) * 0.55;
-      ang += (hash(branchId + 57) - 0.5) * 0.24;
-    } else if (ch === "]") {
-      const s = stack.pop();
-      x = s.x; y = s.y; ang = s.ang; depth = s.depth;
-      lenMul = s.lenMul; hidden = s.hidden;
-    } else if (ch === "X") {
-      // A leftover X is a branch tip: one big flower.
-      tipIdx++;
-      if (!hidden) {
-        // Scale in over the last stretch of this branch's growth
-        const reveal = Math.min(1, (revealed - segIdx) / (SUBSTEPS * 2) + 1);
-        blossoms.push([x, y, tipIdx, Math.max(0, reveal)]);
+      curX = nx;
+      curY = ny;
+    }
+
+    if (n.tip) {
+      allBlossoms.push({
+        key: plant.name + "-" + n.id, // stable across frames and growth
+        x: curX, y: curY,
+        origX: curX, origY: curY,
+        seed: plant.seed * 29 + n.id,
+        reveal: segGrowth,
+        plant,
+      });
+    }
+
+    if (segGrowth >= 1) {
+      for (const child of n.children) {
+        const spread = SPREADS[Math.min(depth, SPREADS.length - 1)];
+        const jitterSeed = plant.seed * 101 + child.id * 13;
+        const angJitter = (hash(jitterSeed) - 0.5) * (depth === 0 ? 0.08 : 0.1);
+        const lenJitter = depth === 0
+          ? 0.9 + hash(jitterSeed + 7) * 0.2
+          : 0.85 + hash(jitterSeed + 7) * 0.3;
+        const midBoost = child.dir === 0 ? 1.18 : 1; // center arm reaches higher
+        walk(child, curX, curY,
+             curAng + child.dir * spread + angJitter,
+             len * 0.78 * midBoost * lenJitter);
       }
     }
   }
 
-  for (const [bx, by, seed, reveal] of blossoms) {
-    drawFlower(bx, by, time, seed, input.bloom, reveal);
-  }
+  walk(PLANT_TREE, startX, startY, startAng, baseSegLen);
+  ctx.globalAlpha = 1;
 }
 
 /* ============================================================
@@ -575,9 +833,125 @@ function drawParticles(time) {
 }
 
 /* ============================================================
-   7. MAIN LOOP
+   7. FALLING PETALS — flutter down when the bloom closes
    ============================================================ */
+const fallingPetals = [];
+const PETAL_HUES = { yellow: 45, blue: 205, red: 350 };
+
+function updatePetals(t) {
+  // Spawn from a random open flower while the bloom is closing
+  if (MOTION === 1 && input.bloom < 0.35 && fallingPetals.length < 40 && allBlossoms.length > 0) {
+    if (Math.random() < 0.2) {
+      const src = allBlossoms[(Math.random() * allBlossoms.length) | 0];
+      if (src.reveal > 0.8) {
+        fallingPetals.push({
+          x: src.x, y: src.y,
+          vx: (Math.random() - 0.5) * 0.6,
+          vy: 0.3 + Math.random() * 0.5,
+          rot: Math.random() * Math.PI * 2,
+          vr: (Math.random() - 0.5) * 0.05,
+          life: 1,
+          hue: PETAL_HUES[src.plant.colorType],
+          size: 4 + Math.random() * 5,
+          phase: Math.random() * Math.PI * 2,
+        });
+      }
+    }
+  }
+
+  for (let i = fallingPetals.length - 1; i >= 0; i--) {
+    const p = fallingPetals[i];
+    p.vy = Math.min(p.vy + 0.01, 1.6);
+    p.x += p.vx + Math.sin(t * 0.002 + p.phase) * 0.7 + input.wind * 0.8;
+    p.y += p.vy;
+    p.rot += p.vr;
+    p.life -= 0.004;
+    if (p.life <= 0 || p.y > H + 20) { fallingPetals.splice(i, 1); continue; }
+
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rot);
+    ctx.globalAlpha = Math.min(1, p.life * 1.5) * 0.8;
+    ctx.fillStyle = `hsla(${p.hue}, 95%, 70%, 0.9)`;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, p.size, p.size * 0.45, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* ============================================================
+   8. UI COLLISION — flowers stay clear of the glass panels.
+   Rects are cached (layout queries are not free) and refreshed
+   on resize or occasionally, not every frame.
+   ============================================================ */
+let uiBoxes = [];
+let uiBoxesDirty = true;
+window.addEventListener("resize", () => { uiBoxesDirty = true; });
+
+function refreshUiBoxes() {
+  uiBoxes = [];
+  for (const sel of [".hud", ".readouts", ".controls"]) {
+    const el = document.querySelector(sel);
+    if (el) {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        uiBoxes.push({ left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom });
+      }
+    }
+  }
+  if (camView.classList.contains("on")) {
+    const rect = camView.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      uiBoxes.push({ left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom });
+    }
+  }
+  uiBoxesDirty = false;
+}
+
+// Push a circle out of every cached panel rect
+function pushOutOfBoxes(f) {
+  for (const b of uiBoxes) {
+    const cx = Math.max(b.left, Math.min(f.x, b.right));
+    const cy = Math.max(b.top, Math.min(f.y, b.bottom));
+    const dx = f.x - cx;
+    const dy = f.y - cy;
+    const d = Math.hypot(dx, dy);
+    const pad = f.r * 0.7 + 6; // glass is translucent, a slight petal overlap is fine
+    if (d === 0) {
+      // Center is inside the panel — exit through the nearest edge
+      const dl = f.x - b.left, dr = b.right - f.x, dt = f.y - b.top, db = b.bottom - f.y;
+      const m = Math.min(dl, dr, dt, db);
+      if (m === dl) f.x = b.left - pad;
+      else if (m === dr) f.x = b.right + pad;
+      else if (m === dt) f.y = b.top - pad;
+      else f.y = b.bottom + pad;
+    } else if (d < pad) {
+      f.x = cx + (dx / d) * pad;
+      f.y = cy + (dy / d) * pad;
+    }
+  }
+}
+
+// Keyed by blossom id, not array index — the blossom list grows while the
+// plant does, and index-based offsets would jump between flowers.
+const flowerOffsets = new Map();
+
+/* ============================================================
+   9. MAIN LOOP
+   ============================================================ */
+// Back-to-front layers: blue sits behind, red in the middle, yellow in front
+const PLANT_STYLES = [
+  { name: "blue",   colorType: "blue",   seed: 1, sizeMul: 0.8, alphaMul: 0.75, glowMul: 0.7,  layerAlpha: 0.7 },
+  { name: "red",    colorType: "red",    seed: 2, sizeMul: 0.9, alphaMul: 0.9,  glowMul: 0.85, layerAlpha: 0.85 },
+  { name: "yellow", colorType: "yellow", seed: 0, sizeMul: 1,   alphaMul: 1,    glowMul: 1.1,  layerAlpha: 1 },
+];
+
+let frameNo = 0;
 function render(t) {
+  frameNo++;
+
   // Smooth the inputs so motion feels organic, not jittery.
   input.wind += (input.targetWind - input.wind) * 0.06;
   input.bloom += (input.targetBloom - input.bloom) * 0.08;
@@ -587,13 +961,98 @@ function render(t) {
 
   const raw = Math.min(1, t / GROW_DURATION);
   const growth = 1 - Math.pow(1 - raw, 3);
-  drawPlant(t, growth);
 
-  // Live readouts, video-overlay style
-  growVal.textContent = growth.toFixed(2);
-  bloomVal.textContent = input.bloom.toFixed(2);
-  growFill.style.width = (growth * 100).toFixed(1) + "%";
-  bloomFill.style.width = (input.bloom * 100).toFixed(1) + "%";
+  // Anchor points per plant, tuned separately for the vertical mobile
+  // viewport and the wide desktop one
+  const anchors = isMobile ? {
+    yellow: { x: W * 0.5,  y: H * 1.01, ang: -Math.PI / 2,               len: Math.min(W, H) / 5.8 },
+    blue:   { x: -10,      y: H * 0.42, ang: -Math.PI / 24,              len: Math.min(W, H) / 6.4 },
+    red:    { x: W * 0.75, y: -10,      ang: Math.PI * 0.55,             len: Math.min(W, H) / 6.0 },
+  } : {
+    yellow: { x: W * 0.5,  y: H * 1.01, ang: -Math.PI / 2,               len: Math.min(W, H) / 5.5 },
+    blue:   { x: -10,      y: H * 0.5,  ang: -Math.PI / 18,              len: Math.min(W, H) / 6.2 },
+    red:    { x: W * 0.65, y: -10,      ang: Math.PI / 2 + Math.PI / 18, len: Math.min(W, H) / 5.8 },
+  };
+
+  // Draw the plants back-to-front (PLANT_STYLES order) and collect blossoms
+  allBlossoms = [];
+  for (const plant of PLANT_STYLES) {
+    const a = anchors[plant.name];
+    drawPlant(t, growth, a.x, a.y, a.ang, a.len, plant);
+  }
+
+  if (uiBoxesDirty || frameNo % 120 === 0) refreshUiBoxes();
+
+  // Radii for the collision solver (same formula the renderer uses)
+  for (const f of allBlossoms) {
+    f.r = flowerRadius(f.seed, input.bloom, f.reveal, f.plant.sizeMul);
+  }
+
+  // Map to resolvedPositions array for physics solver
+  const resolvedPositions = allBlossoms.map(f => ({ x: f.origX, y: f.origY, r: f.r }));
+
+  // Relaxation solver (5 iterations): flowers push each other apart and
+  // stay out of the glass UI panels
+  for (let iter = 0; iter < 5; iter++) {
+    for (let i = 0; i < resolvedPositions.length; i++) {
+      const f1 = resolvedPositions[i];
+      for (let j = i + 1; j < resolvedPositions.length; j++) {
+        const f2 = resolvedPositions[j];
+        const dx = f2.x - f1.x;
+        const dy = f2.y - f1.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = f1.r + f2.r + 4; // cozy but non-overlapping gap
+        if (dist < minDist) {
+          const overlap = minDist - dist;
+          const force = overlap * 0.35; // Damped force
+          const ux = dx / (dist || 1);
+          const uy = dy / (dist || 1);
+          f1.x -= ux * force;
+          f1.y -= uy * force;
+          f2.x += ux * force;
+          f2.y += uy * force;
+        }
+      }
+      pushOutOfBoxes(f1);
+    }
+  }
+
+  // Smoothly interpolate offsets to eliminate vibration
+  for (let i = 0; i < allBlossoms.length; i++) {
+    const f = allBlossoms[i];
+    const rp = resolvedPositions[i];
+    let off = flowerOffsets.get(f.key);
+    if (!off) {
+      off = { x: 0, y: 0 };
+      flowerOffsets.set(f.key, off);
+    }
+    // Low-pass filter (smooths movement, completely stops vibration)
+    off.x += (rp.x - f.origX - off.x) * 0.12;
+    off.y += (rp.y - f.origY - off.y) * 0.12;
+
+    f.x = f.origX + off.x;
+    f.y = f.origY + off.y;
+  }
+
+  // NOTE: Connection lines are intentionally omitted. Since the displacement is small,
+  // the stem tips remain cleanly hidden behind the flower petals, preventing any visible zigzag bendings.
+
+  // Draw all flowers (already in back-to-front layer order)
+  for (const f of allBlossoms) {
+    drawFlower(f.x, f.y, t, f.seed, input.bloom, f.reveal, f.plant);
+  }
+
+  updatePetals(t);
+
+  // Live readouts, video-overlay style — throttled, text writes cost layout
+  if (frameNo % 6 === 0) {
+    growVal.textContent = growth.toFixed(2);
+    bloomVal.textContent = input.bloom.toFixed(2);
+    smileVal.textContent = input.smileVal.toFixed(2);
+    growFill.style.width = (growth * 100).toFixed(1) + "%";
+    bloomFill.style.width = (input.bloom * 100).toFixed(1) + "%";
+    smileFill.style.width = (input.smileVal * 100).toFixed(1) + "%";
+  }
 }
 
 function frame(now) {
