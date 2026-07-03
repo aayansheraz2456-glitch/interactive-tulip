@@ -1,37 +1,30 @@
-# Interactive Flower
+# Interactive Tulip
 
-A web recreation of the TouchDesigner "Interactive Flower" concept — three
-L-system bouquets that grow, sway and bloom in response to your hand or your
-smile, tracked through the webcam with **MediaPipe**.
+A lively cartoon tulip — one plant, centered on screen, in a flat
+outlined style — that grows, sways and blooms in response to your hand
+or your smile, tracked through the webcam with **MediaPipe**.
 
 ## How it works
 
-- **L-system** — each plant comes from the grammar
-  `A -> F[+B][B][-B]`, `B -> F[+T][-T]`, `T -> FC`, expanded 3 times. The
-  sentence is parsed once into a branch tree and drawn with turtle graphics
-  on a `<canvas>`; every `C` is a blossom tip. Plants grow depth by depth
-  over ~14 seconds, and each of the three plants gets its own deterministic
-  jitter seed so no two look alike.
-- **Three layered plants** — a yellow bouquet rising from below, a red one
-  hanging from the top, and a blue one reaching in from the left. Back
-  layers render smaller and dimmer for a depth-of-field feel.
-- **Look** — a natural palette (cream-gold, coral, lavender) with film
-  grain, one consistent light direction baked into every sprite, and
-  glassmorphism UI panels with live Grow / Bloom / Smile readouts.
-- **Realism** — flowers open petal-by-petal from sepaled buds across 7
-  pre-rendered bloom stages instead of scaling; stems taper, curve, and
-  sway on damped angular springs driven by gusty layered wind; serrated
-  leaves with veins alternate along the arms; the back plant is blurred
-  for depth of field; petals shed while the bloom closes, tumble in the
-  air, and settle on the ground. A relaxation solver keeps flowers from
-  overlapping each other, the UI panels, and the screen edges.
-- **Hand & face tracking** — click *Enable Hand Tracking* to load MediaPipe's
-  HandLandmarker and FaceLandmarker (from CDN, runs fully in the browser):
-  - Move your hand **left / right** → wind blows through the plants
-  - **Pinch** thumb and index finger, or **smile** → flowers bloom / close
-- **Fallbacks** — mouse X/Y controls wind/bloom on desktop; on touch devices
-  drag a finger (X = wind, Y = bloom) or tilt the phone for wind.
-- Respects `prefers-reduced-motion` by damping the ambient sway.
+- **The tulip** — three curved black stems from one base, each topped
+  with a classic cartoon tulip head (two pointed side petals, a creased
+  front petal, bold outlines), plus two-tone green base leaves. All
+  drawn procedurally on a `<canvas>` — no images.
+- **Lively animation** — the plant grows in over ~8 seconds with the
+  heads popping in on a bounce; stems sway on damped springs driven by
+  gusty wind; heads breathe with a subtle squash-and-stretch; tulip cups
+  open and close petal-by-petal with the bloom control; petals shed
+  while closing, tumble down, and settle on the ground; leaves stretch
+  with the bloom.
+- **Hand & face tracking** — click *Enable Hand Tracking* to load
+  MediaPipe's HandLandmarker and FaceLandmarker (from CDN, runs fully
+  in the browser):
+  - Move your hand **left / right** → wind sways the tulip
+  - **Pinch** thumb and index finger, or **smile** → the cups open / close
+- **Fallbacks** — mouse X/Y controls wind/bloom on desktop; on touch
+  devices drag a finger (X = wind, Y = bloom) or tilt the phone for wind.
+- Glassmorphism UI (light pastel theme) with live Grow / Bloom / Smile
+  readouts. Respects `prefers-reduced-motion` by damping the sway.
 
 ## Run it
 
@@ -43,5 +36,5 @@ Open `index.html` in a browser, or serve the folder:
 npx serve .
 ```
 
-Note: hand/face tracking needs camera permission, which browsers only grant
-on `localhost` or HTTPS (fine for shared hosting).
+Note: hand/face tracking needs camera permission, which browsers only
+grant on `localhost` or HTTPS (fine for shared hosting).
