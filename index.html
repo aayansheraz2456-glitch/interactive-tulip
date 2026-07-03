@@ -530,10 +530,11 @@ const C = SPRITE / 2;
 const STAGES = 7;    // bud (0) ... fully open (STAGES-1)
 const VARIANTS = 5;
 
+// The original vivid palette: golden yellow, hot red, electric blue
 const PALETTES = {
-  yellow: { outerHue: 42,  outerSat: 72, innerHue: 48,  innerSat: 80, coreHue: 52,  glowHue: 45,  glowSat: 80 }, // cream-gold
-  red:    { outerHue: 8,   outerSat: 68, innerHue: 16,  innerSat: 74, coreHue: 38,  glowHue: 12,  glowSat: 72 }, // coral
-  blue:   { outerHue: 262, outerSat: 46, innerHue: 268, innerSat: 54, coreHue: 55,  glowHue: 264, glowSat: 55 }, // lavender
+  yellow: { outerHue: 48,  innerHue: 56,  coreHue: 60,  glowHue: 55 },
+  red:    { outerHue: 340, innerHue: 355, coreHue: 10,  glowHue: 350 },
+  blue:   { outerHue: 200, innerHue: 190, coreHue: 185, glowHue: 210 },
 };
 
 function petalPath(o, len, halfW) {
@@ -587,24 +588,24 @@ function buildFlowerSprite(colorType, variant, open) {
   const W1 = 15 * (0.55 + 0.45 * open);
 
   const g1 = o.createLinearGradient(0, 0, 0, -L1);
-  g1.addColorStop(0, `hsla(${P.outerHue - 6 + variant * 2}, ${P.outerSat}%, 32%, 0.96)`);
-  g1.addColorStop(1, `hsla(${P.outerHue + 6 + variant * 2}, ${P.outerSat + 8}%, 60%, 0.96)`);
+  g1.addColorStop(0, `hsla(${P.outerHue + variant * 3}, 82%, 38%, 0.96)`);
+  g1.addColorStop(1, `hsla(${P.outerHue + 10 + variant * 3}, 95%, 58%, 0.96)`);
   petalRing(o, petals, L1, W1, 0, g1);
 
   const L2 = L1 * 0.68;
   const W2 = W1 * 0.8;
   const g2 = o.createLinearGradient(0, 0, 0, -L2);
-  g2.addColorStop(0, `hsla(${P.innerHue}, ${P.innerSat}%, 54%, 0.96)`);
-  g2.addColorStop(1, `hsla(${P.innerHue + 8}, ${P.innerSat}%, 76%, 0.98)`);
+  g2.addColorStop(0, `hsla(${P.innerHue}, 100%, 62%, 0.96)`);
+  g2.addColorStop(1, `hsla(${P.innerHue + 13}, 100%, 78%, 0.98)`);
   petalRing(o, petals, L2, W2, step / 2, g2);
 
   // Core appears only once the petals have parted
   const coreA = Math.max(0, Math.min(1, (open - 0.45) / 0.35));
   if (coreA > 0) {
     const core = o.createRadialGradient(0, 0, 0, 0, 0, 20);
-    core.addColorStop(0, `hsla(${P.coreHue}, 90%, 92%, ${coreA})`);
-    core.addColorStop(0.5, `hsla(${P.coreHue - 8}, 85%, 74%, ${0.85 * coreA})`);
-    core.addColorStop(1, `hsla(${P.coreHue - 16}, 80%, 58%, 0)`);
+    core.addColorStop(0, `hsla(${P.coreHue}, 100%, 96%, ${coreA})`);
+    core.addColorStop(0.5, `hsla(${P.coreHue - 6}, 100%, 78%, ${0.9 * coreA})`);
+    core.addColorStop(1, `hsla(${P.coreHue - 18}, 100%, 60%, 0)`);
     o.fillStyle = core;
     o.beginPath();
     o.arc(0, 0, 20, 0, Math.PI * 2);
@@ -613,7 +614,7 @@ function buildFlowerSprite(colorType, variant, open) {
     for (let k = 0; k < 7; k++) {
       const a = k * 2.39996; // golden angle scatter
       const rr = 4 + (k % 3) * 3;
-      o.fillStyle = `hsla(${P.coreHue - 12}, 85%, 52%, ${0.8 * coreA})`;
+      o.fillStyle = `hsla(${P.coreHue - 12}, 95%, 55%, ${0.8 * coreA})`;
       o.beginPath();
       o.arc(Math.cos(a) * rr, Math.sin(a) * rr, 1.4, 0, Math.PI * 2);
       o.fill();
@@ -665,9 +666,9 @@ function createGlowSprite(colorType) {
   off.width = off.height = SPRITE;
   const o = off.getContext("2d");
   const g = o.createRadialGradient(C, C, 0, C, C, C);
-  g.addColorStop(0, `hsla(${P.glowHue}, ${P.glowSat}%, 70%, 0.5)`);
-  g.addColorStop(0.4, `hsla(${P.glowHue - 6}, ${P.glowSat}%, 62%, 0.2)`);
-  g.addColorStop(1, `hsla(${P.glowHue - 10}, ${P.glowSat}%, 55%, 0)`);
+  g.addColorStop(0, `hsla(${P.glowHue}, 100%, 68%, 0.55)`);
+  g.addColorStop(0.4, `hsla(${P.glowHue - 7}, 100%, 60%, 0.22)`);
+  g.addColorStop(1, `hsla(${P.glowHue - 10}, 100%, 55%, 0)`);
   o.fillStyle = g;
   o.fillRect(0, 0, SPRITE, SPRITE);
   return off;
@@ -726,7 +727,11 @@ function drawFlower(f, time) {
 /* ============================================================
    5. LEAVES — serrated blade, petiole, veins, gravity droop
    ============================================================ */
-function drawLeaf(g, x, y, baseAng, size, depth) {
+function drawLeaf(g, x, y, baseAng, baseSize, depth) {
+  // Leaves bloom too: unfurl from a sliver to full size with the bloom
+  const size = baseSize * (0.35 + input.bloom * 0.65);
+  if (size < 2) return;
+
   // Droop: blend the natural angle toward straight down (+PI/2)
   const down = Math.PI / 2;
   let diff = down - baseAng;
@@ -740,7 +745,7 @@ function drawLeaf(g, x, y, baseAng, size, depth) {
 
   // Petiole — the little stalk connecting leaf to stem
   const pet = size * 0.35;
-  g.strokeStyle = "hsla(118, 40%, 34%, 0.9)";
+  g.strokeStyle = "hsla(130, 80%, 42%, 0.9)";
   g.lineWidth = 1.2;
   g.beginPath();
   g.moveTo(0, 0);
@@ -768,18 +773,18 @@ function drawLeaf(g, x, y, baseAng, size, depth) {
   }
   g.closePath();
   const grad = g.createLinearGradient(0, 0, L, 0);
-  grad.addColorStop(0, `hsla(120, 42%, ${32 - depth * 2}%, 0.92)`);
-  grad.addColorStop(1, `hsla(108, 50%, ${47 - depth * 2}%, 0.92)`);
+  grad.addColorStop(0, "rgba(45, 180, 80, 0.9)");
+  grad.addColorStop(1, "rgba(100, 240, 130, 0.92)");
   g.fillStyle = grad;
   g.fill();
 
   // Lit edge toward the sun
-  g.strokeStyle = "hsla(95, 45%, 62%, 0.35)";
+  g.strokeStyle = "hsla(140, 90%, 75%, 0.5)";
   g.lineWidth = 0.8;
   g.stroke();
 
   // Veins: midrib plus three pairs
-  g.strokeStyle = "hsla(100, 40%, 70%, 0.45)";
+  g.strokeStyle = "rgba(220, 255, 230, 0.55)";
   g.lineWidth = 0.7;
   g.beginPath();
   g.moveTo(0, 0);
@@ -839,6 +844,8 @@ function drawPlant(g, time, dtn, growth, startX, startY, startAng, baseSegLen, p
     const target = breeze * (0.10 + depth * 0.07) + gust * (0.06 + depth * 0.05);
     sp.vel += ((target - sp.bend) * 0.020 - sp.vel * 0.11) * dtn;
     sp.bend += sp.vel * dtn;
+    // Strong wind may lean the plant, never fold it off-screen
+    sp.bend = Math.max(-0.34, Math.min(0.34, sp.bend));
 
     const stepLen = (len * segGrowth) / SUBSTEPS;
     const curlSeed = plant.seed * 31 + n.id;
@@ -864,19 +871,19 @@ function drawPlant(g, time, dtn, growth, startX, startY, startAng, baseSegLen, p
       const ny = curY + Math.sin(curAng) * stepLen;
       const width = w0 + (w1 - w0) * prog;
 
-      // Soft ambient glow around the stem
-      g.strokeStyle = "hsla(125, 40%, 55%, 0.13)";
+      // Neon ambient glow around the stem
+      g.strokeStyle = "rgba(96, 255, 140, 0.16)";
       g.lineWidth = width * 3.5;
       g.beginPath(); g.moveTo(curX, curY); g.lineTo(nx, ny); g.stroke();
 
-      // Stem body: darker at the base, lighter toward the tip
-      const light = (30 + depth * 3) + (14 * prog);
-      g.strokeStyle = `hsla(${122 - depth * 4}, 45%, ${light}%, 0.95)`;
+      // Bright green stem body: deeper at the base, brighter toward the tip
+      const light = (56 + depth * 4) + (12 * prog);
+      g.strokeStyle = `hsla(${135 - depth * 6}, 100%, ${light}%, 0.95)`;
       g.lineWidth = width;
       g.beginPath(); g.moveTo(curX, curY); g.lineTo(nx, ny); g.stroke();
 
       // Thin lit edge on the sunward side
-      g.strokeStyle = "hsla(95, 50%, 68%, 0.4)";
+      g.strokeStyle = "hsla(140, 100%, 82%, 0.45)";
       g.lineWidth = Math.max(0.5, width * 0.35);
       g.beginPath();
       g.moveTo(curX + LIGHT.x * 0.9, curY + LIGHT.y * 0.9);
@@ -1029,7 +1036,7 @@ function spawnPetal(src) {
     life: 1,
     grounded: false,
     hue: P.outerHue + 6,
-    sat: P.outerSat,
+    sat: 92,
     size: 4 + Math.random() * 5,
     phase: Math.random() * Math.PI * 2,
   });
