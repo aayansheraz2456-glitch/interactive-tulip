@@ -60,7 +60,7 @@
     line-height: 1.55;
   }
 
-  /* ---------- Live readouts (Grow / Bloom) ---------- */
+  /* ---------- Live readouts (Grow / Bloom / Smile) ---------- */
   .readouts {
     position: fixed;
     top: 24px;
@@ -324,10 +324,14 @@ function hash(n) {
 }
 
 /* ============================================================
-   2. CANVAS SETUP
+   2. CANVAS SETUP — main stage plus an offscreen layer used to
+   blur the back plant for a depth-of-field feel
    ============================================================ */
 const canvas = document.getElementById("stage");
 const ctx = canvas.getContext("2d");
+const backCanvas = document.createElement("canvas");
+const backCtx = backCanvas.getContext("2d");
+const CAN_FILTER = typeof ctx.filter === "string";
 let W, H, DPR;
 
 function resize() {
@@ -337,14 +341,20 @@ function resize() {
   canvas.width = W * DPR;
   canvas.height = H * DPR;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  backCanvas.width = W;   // 1x resolution: it gets blurred anyway
+  backCanvas.height = H;
 }
 window.addEventListener("resize", resize);
 resize();
 
+// One global light direction (matches the sun-glow in the sky, upper right).
+// Sprites bake it in; stems get a lit hairline offset along it.
+const LIGHT = { x: 0.55, y: -0.84 };
+
 /* ============================================================
-   3. INPUT — hand (MediaPipe) with mouse fallback
-   wind  : -1 .. 1   (hand/mouse x position)
-   bloom :  0 .. 1   (pinch distance / mouse y)
+   3. INPUT — hand + face (MediaPipe), mouse, touch, tilt
+   wind  : -1 .. 1
+   bloom :  0 .. 1
    ============================================================ */
 const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth < 768;
 
@@ -511,10 +521,20 @@ camBtn.addEventListener("click", async () => {
 });
 
 /* ============================================================
-   4. FLOWER SPRITES — glowing lotus heads, pre-rendered once
+   4. FLOWER SPRITES — bud-to-bloom stages, pre-rendered once.
+   Natural palette: cream-gold, coral, lavender. Lighting from
+   the upper right is baked into every stage.
    ============================================================ */
-const SPRITE = 256;
+const SPRITE = 160;
 const C = SPRITE / 2;
+const STAGES = 7;    // bud (0) ... fully open (STAGES-1)
+const VARIANTS = 5;
+
+const PALETTES = {
+  yellow: { outerHue: 42,  outerSat: 72, innerHue: 48,  innerSat: 80, coreHue: 52,  glowHue: 45,  glowSat: 80 }, // cream-gold
+  red:    { outerHue: 8,   outerSat: 68, innerHue: 16,  innerSat: 74, coreHue: 38,  glowHue: 12,  glowSat: 72 }, // coral
+  blue:   { outerHue: 262, outerSat: 46, innerHue: 268, innerSat: 54, coreHue: 55,  glowHue: 264, glowSat: 55 }, // lavender
+};
 
 function petalPath(o, len, halfW) {
   o.beginPath();
@@ -524,169 +544,282 @@ function petalPath(o, len, halfW) {
   o.closePath();
 }
 
-function petalRing(o, count, len, halfW, offset, colorAt) {
+function petalRing(o, count, len, halfW, offset, gradient) {
   for (let p = 0; p < count; p++) {
     o.save();
     o.rotate((p / count) * Math.PI * 2 + offset);
-    const g = o.createLinearGradient(0, 0, 0, -len);
-    const [base, tip] = colorAt(p);
-    g.addColorStop(0, base);
-    g.addColorStop(1, tip);
-    o.fillStyle = g;
+    o.fillStyle = gradient;
     petalPath(o, len, halfW);
     o.fill();
     o.restore();
   }
 }
 
-// Glow sprite generator
-function createGlowSprite(hue) {
+// Render one flower at a given openness (0 = tight bud, 1 = full bloom)
+function buildFlowerSprite(colorType, variant, open) {
+  const off = document.createElement("canvas");
+  off.width = off.height = SPRITE;
+  const o = off.getContext("2d");
+  o.translate(C, C);
+
+  const P = PALETTES[colorType];
+  const petals = 9 + (variant % 3);
+  const step = Math.PI * 2 / petals;
+
+  // Green sepals, prominent on the bud, tucked under the open bloom
+  const sepalLen = 26 + 12 * (1 - open);
+  const gSep = o.createLinearGradient(0, 0, 0, -sepalLen);
+  gSep.addColorStop(0, "hsla(122, 38%, 24%, 0.95)");
+  gSep.addColorStop(1, "hsla(114, 44%, 40%, 0.95)");
+  for (let k = 0; k < 5; k++) {
+    o.save();
+    o.rotate((k / 5) * Math.PI * 2 + 0.35);
+    o.fillStyle = gSep;
+    petalPath(o, sepalLen, 10);
+    o.fill();
+    o.restore();
+  }
+
+  // Petals unfold: closed petals are short and narrow, open ones spread.
+  // This is real opening, not scaling — the whole head keeps its footprint.
+  const openP = Math.pow(open, 0.85);
+  const L1 = 62 * (0.30 + 0.70 * openP);
+  const W1 = 15 * (0.55 + 0.45 * open);
+
+  const g1 = o.createLinearGradient(0, 0, 0, -L1);
+  g1.addColorStop(0, `hsla(${P.outerHue - 6 + variant * 2}, ${P.outerSat}%, 32%, 0.96)`);
+  g1.addColorStop(1, `hsla(${P.outerHue + 6 + variant * 2}, ${P.outerSat + 8}%, 60%, 0.96)`);
+  petalRing(o, petals, L1, W1, 0, g1);
+
+  const L2 = L1 * 0.68;
+  const W2 = W1 * 0.8;
+  const g2 = o.createLinearGradient(0, 0, 0, -L2);
+  g2.addColorStop(0, `hsla(${P.innerHue}, ${P.innerSat}%, 54%, 0.96)`);
+  g2.addColorStop(1, `hsla(${P.innerHue + 8}, ${P.innerSat}%, 76%, 0.98)`);
+  petalRing(o, petals, L2, W2, step / 2, g2);
+
+  // Core appears only once the petals have parted
+  const coreA = Math.max(0, Math.min(1, (open - 0.45) / 0.35));
+  if (coreA > 0) {
+    const core = o.createRadialGradient(0, 0, 0, 0, 0, 20);
+    core.addColorStop(0, `hsla(${P.coreHue}, 90%, 92%, ${coreA})`);
+    core.addColorStop(0.5, `hsla(${P.coreHue - 8}, 85%, 74%, ${0.85 * coreA})`);
+    core.addColorStop(1, `hsla(${P.coreHue - 16}, 80%, 58%, 0)`);
+    o.fillStyle = core;
+    o.beginPath();
+    o.arc(0, 0, 20, 0, Math.PI * 2);
+    o.fill();
+    // Stamen dots
+    for (let k = 0; k < 7; k++) {
+      const a = k * 2.39996; // golden angle scatter
+      const rr = 4 + (k % 3) * 3;
+      o.fillStyle = `hsla(${P.coreHue - 12}, 85%, 52%, ${0.8 * coreA})`;
+      o.beginPath();
+      o.arc(Math.cos(a) * rr, Math.sin(a) * rr, 1.4, 0, Math.PI * 2);
+      o.fill();
+    }
+  }
+
+  // Bake the scene light: highlight toward the sun, shade away from it.
+  // source-atop clips both to the painted petals.
+  o.globalCompositeOperation = "source-atop";
+  const hl = o.createRadialGradient(LIGHT.x * 26, LIGHT.y * 26, 0, LIGHT.x * 26, LIGHT.y * 26, 72);
+  hl.addColorStop(0, "hsla(50, 100%, 94%, 0.25)");
+  hl.addColorStop(1, "hsla(50, 100%, 94%, 0)");
+  o.fillStyle = hl;
+  o.fillRect(-C, -C, SPRITE, SPRITE);
+  const sh = o.createRadialGradient(-LIGHT.x * 24, -LIGHT.y * 24, 0, -LIGHT.x * 24, -LIGHT.y * 24, 80);
+  sh.addColorStop(0, "hsla(255, 35%, 10%, 0.30)");
+  sh.addColorStop(1, "hsla(255, 35%, 10%, 0)");
+  o.fillStyle = sh;
+  o.fillRect(-C, -C, SPRITE, SPRITE);
+  o.globalCompositeOperation = "source-over";
+
+  return off;
+}
+
+function blurSprite(src, px) {
+  if (!CAN_FILTER || px <= 0) return src;
+  const c2 = document.createElement("canvas");
+  c2.width = c2.height = SPRITE;
+  const o2 = c2.getContext("2d");
+  o2.filter = `blur(${px}px)`;
+  o2.drawImage(src, 0, 0);
+  return c2;
+}
+
+// flowerSets[colorType][variant][stage] — blue is pre-blurred (back layer)
+const SPRITE_BLUR = { yellow: 0, red: 0, blue: 1.4 };
+const flowerSets = {};
+for (const colorType of Object.keys(PALETTES)) {
+  flowerSets[colorType] = Array.from({ length: VARIANTS }, (_, v) =>
+    Array.from({ length: STAGES }, (_, s) =>
+      blurSprite(buildFlowerSprite(colorType, v, s / (STAGES - 1)), SPRITE_BLUR[colorType]))
+  );
+}
+
+// Soft halo drawn behind every flower with additive blending
+function createGlowSprite(colorType) {
+  const P = PALETTES[colorType];
   const off = document.createElement("canvas");
   off.width = off.height = SPRITE;
   const o = off.getContext("2d");
   const g = o.createRadialGradient(C, C, 0, C, C, C);
-  g.addColorStop(0, `hsla(${hue}, 100%, 68%, 0.55)`);
-  g.addColorStop(0.4, `hsla(${hue - 7}, 100%, 60%, 0.22)`);
-  g.addColorStop(1, `hsla(${hue - 10}, 100%, 55%, 0)`);
+  g.addColorStop(0, `hsla(${P.glowHue}, ${P.glowSat}%, 70%, 0.5)`);
+  g.addColorStop(0.4, `hsla(${P.glowHue - 6}, ${P.glowSat}%, 62%, 0.2)`);
+  g.addColorStop(1, `hsla(${P.glowHue - 10}, ${P.glowSat}%, 55%, 0)`);
   o.fillStyle = g;
   o.fillRect(0, 0, SPRITE, SPRITE);
   return off;
 }
-const glowSpriteYellow = createGlowSprite(55);
-const glowSpriteBlue = createGlowSprite(210);
-const glowSpriteRed = createGlowSprite(350);
-
-// Flower sprite generator
-function createFlowerSprites(hueBase, innerHueBase, coreHueBase) {
-  return Array.from({ length: 6 }, (_, s) => {
-    const off = document.createElement("canvas");
-    off.width = off.height = SPRITE;
-    const o = off.getContext("2d");
-    o.translate(C, C);
-
-    const petals = 11 + (s % 3);
-    const step = Math.PI * 2 / petals;
-
-    // Outer ring
-    petalRing(o, petals, 112, 24, 0, () => [
-      `hsla(${hueBase + s * 3}, 82%, 38%, 0.95)`,
-      `hsla(${hueBase + 10 + s * 3}, 95%, 58%, 0.95)`,
-    ]);
-    // Inner ring
-    petalRing(o, petals, 78, 19, step / 2, () => [
-      `hsla(${innerHueBase}, 100%, 62%, 0.95)`,
-      `hsla(${innerHueBase + 13}, 100%, 78%, 0.98)`,
-    ]);
-
-    // White-hot core
-    const core = o.createRadialGradient(0, 0, 0, 0, 0, 34);
-    core.addColorStop(0, `hsla(${coreHueBase}, 100%, 96%, 1)`);
-    core.addColorStop(0.45, `hsla(${coreHueBase - 6}, 100%, 78%, 0.9)`);
-    core.addColorStop(1, `hsla(${coreHueBase - 18}, 100%, 60%, 0)`);
-    o.fillStyle = core;
-    o.beginPath();
-    o.arc(0, 0, 34, 0, Math.PI * 2);
-    o.fill();
-
-    return off;
-  });
-}
-
-const flowerSpritesYellow = createFlowerSprites(48, 56, 60);
-const flowerSpritesBlue = createFlowerSprites(200, 190, 185);
-const flowerSpritesRed = createFlowerSprites(340, 355, 10);
+const glowSprites = {
+  yellow: createGlowSprite("yellow"),
+  red: createGlowSprite("red"),
+  blue: createGlowSprite("blue"),
+};
 
 // Shared radius formula so drawing and the collision solver always agree.
-// Sized from the live viewport so resizes and rotations adapt.
-function flowerRadius(seed, bloom, reveal, sizeMul) {
-  const baseSize = W < 768 ? 17 : 26;
-  return (baseSize + (seed * 9) % 15) * sizeMul * (0.25 + bloom * 0.75) * reveal;
+// Buds are ~1/3 the open size; the head swells while its branch grows.
+function flowerRadius(seed, open, reveal, sizeMul) {
+  const full = ((W < 768 ? 19 : 30) + (seed * 9) % 15) * sizeMul;
+  const swell = 0.45 + 0.55 * reveal;
+  return full * (0.34 + 0.66 * open) * swell;
 }
 
-function drawFlower(x, y, time, seed, bloom, reveal, plant) {
-  const size = flowerRadius(seed, bloom, reveal, plant.sizeMul);
+function drawFlower(f, time) {
+  const plant = f.plant;
+  const size = f.r;
   if (size < 1) return;
   const scale = size / (SPRITE / 2.6);
 
   ctx.save();
-  ctx.translate(x, y);
+  ctx.translate(f.x, f.y);
 
+  // Halo (screen-aligned, drawn before any rotation)
   ctx.globalCompositeOperation = "lighter";
   const gs = scale * 2.1;
-  ctx.globalAlpha = (0.35 + bloom * 0.55) * plant.glowMul;
-
-  let glowSp = glowSpriteYellow;
-  let flowerSps = flowerSpritesYellow;
-  if (plant.colorType === 'blue') {
-    glowSp = glowSpriteBlue;
-    flowerSps = flowerSpritesBlue;
-  } else if (plant.colorType === 'red') {
-    glowSp = glowSpriteRed;
-    flowerSps = flowerSpritesRed;
-  }
-
-  ctx.drawImage(glowSp, -C * gs, -C * gs, SPRITE * gs, SPRITE * gs);
-
+  ctx.globalAlpha = (0.26 + 0.58 * f.open) * plant.glowMul * Math.min(1, f.reveal * 1.4);
+  ctx.drawImage(glowSprites[plant.colorType], -C * gs, -C * gs, SPRITE * gs, SPRITE * gs);
   ctx.globalCompositeOperation = "source-over";
-  ctx.globalAlpha = Math.min(1, 0.55 + bloom * 0.5) * reveal * plant.alphaMul;
-  ctx.rotate(MOTION * Math.sin(time * 0.0003 + seed * 2.1) * 0.12 + seed);
+
+  // Small fixed twist per flower plus a gentle breathing wobble. Kept tiny
+  // so the baked light direction stays believable.
+  ctx.rotate((hash(f.seed) - 0.5) * 0.4 + MOTION * Math.sin(time * 0.0003 + f.seed * 2.1) * 0.1);
   ctx.scale(scale, scale);
-  ctx.drawImage(flowerSps[seed % flowerSps.length], -C, -C);
-  ctx.restore();
-}
 
-function drawLeaf(x, y, ang, size, bloomVal) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(ang);
-  const scale = size * (0.35 + bloomVal * 0.65);
-  ctx.scale(scale / 15, scale / 15);
-  
-  // Glow pass
-  ctx.strokeStyle = "rgba(96, 255, 140, 0.18)";
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.quadraticCurveTo(10, -10, 20, 0);
-  ctx.quadraticCurveTo(10, 10, 0, 0);
-  ctx.stroke();
-
-  // Fill pass
-  const g = ctx.createLinearGradient(0, 0, 20, 0);
-  g.addColorStop(0, "rgba(45, 180, 80, 0.85)");
-  g.addColorStop(1, "rgba(100, 240, 130, 0.9)");
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.quadraticCurveTo(10, -8, 20, 0);
-  ctx.quadraticCurveTo(10, 8, 0, 0);
-  ctx.fill();
-
-  // Center vein
-  ctx.strokeStyle = "rgba(220, 255, 230, 0.55)";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.lineTo(16, 0);
-  ctx.stroke();
-
+  // Cross-fade between the two nearest bloom stages for smooth opening
+  const variants = flowerSets[plant.colorType][f.seed % VARIANTS];
+  const stageF = f.open * (STAGES - 1);
+  const i0 = Math.floor(stageF);
+  const i1 = Math.min(STAGES - 1, i0 + 1);
+  const mix = stageF - i0;
+  const baseA = Math.min(1, 0.75 + 0.25 * f.open) * plant.alphaMul * Math.min(1, f.reveal * 1.5);
+  ctx.globalAlpha = baseA * (1 - mix);
+  ctx.drawImage(variants[i0], -C, -C);
+  if (mix > 0.01) {
+    ctx.globalAlpha = baseA * mix;
+    ctx.drawImage(variants[i1], -C, -C);
+  }
   ctx.restore();
 }
 
 /* ============================================================
-   5. TURTLE RENDERER — glowing stems
+   5. LEAVES — serrated blade, petiole, veins, gravity droop
+   ============================================================ */
+function drawLeaf(g, x, y, baseAng, size, depth) {
+  // Droop: blend the natural angle toward straight down (+PI/2)
+  const down = Math.PI / 2;
+  let diff = down - baseAng;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  const ang = baseAng + diff * 0.15;
+
+  g.save();
+  g.translate(x, y);
+  g.rotate(ang);
+
+  // Petiole — the little stalk connecting leaf to stem
+  const pet = size * 0.35;
+  g.strokeStyle = "hsla(118, 40%, 34%, 0.9)";
+  g.lineWidth = 1.2;
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.lineTo(pet, 0);
+  g.stroke();
+  g.translate(pet, 0);
+
+  // Serrated blade: sample the leaf curve, pull every other point inward
+  const L = size;
+  const Wd = size * 0.33;
+  const N = 8;
+  g.beginPath();
+  g.moveTo(0, 0);
+  for (let k = 1; k <= N; k++) {
+    const tx = L * k / N;
+    let ty = -Wd * Math.sin(Math.PI * k / N);
+    if (k % 2 === 1 && k < N) ty *= 0.80;
+    g.lineTo(tx, ty);
+  }
+  for (let k = N - 1; k >= 0; k--) {
+    const tx = L * k / N;
+    let ty = Wd * Math.sin(Math.PI * k / N);
+    if (k % 2 === 1 && k > 0) ty *= 0.80;
+    g.lineTo(tx, ty);
+  }
+  g.closePath();
+  const grad = g.createLinearGradient(0, 0, L, 0);
+  grad.addColorStop(0, `hsla(120, 42%, ${32 - depth * 2}%, 0.92)`);
+  grad.addColorStop(1, `hsla(108, 50%, ${47 - depth * 2}%, 0.92)`);
+  g.fillStyle = grad;
+  g.fill();
+
+  // Lit edge toward the sun
+  g.strokeStyle = "hsla(95, 45%, 62%, 0.35)";
+  g.lineWidth = 0.8;
+  g.stroke();
+
+  // Veins: midrib plus three pairs
+  g.strokeStyle = "hsla(100, 40%, 70%, 0.45)";
+  g.lineWidth = 0.7;
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.lineTo(L * 0.92, 0);
+  for (let k = 1; k <= 3; k++) {
+    const bx = L * k / 4;
+    const vy = Wd * Math.sin(Math.PI * k / 4) * 0.6;
+    g.moveTo(bx, 0); g.lineTo(bx + L * 0.1, -vy);
+    g.moveTo(bx, 0); g.lineTo(bx + L * 0.1, vy);
+  }
+  g.stroke();
+
+  g.restore();
+}
+
+/* ============================================================
+   6. PLANT RENDERER — tapered curved stems with spring physics
    ============================================================ */
 const startTime = performance.now();
 const GROW_DURATION = 14000; // ms for the bouquet to fully grow
 
 let allBlossoms = [];
 
-function drawPlant(time, growth, startX, startY, startAng, baseSegLen, plant) {
-  const breeze = input.wind;
-  ctx.globalAlpha = plant.layerAlpha; // back plants render dimmer for depth
+// One angular spring per branch node: wind pushes it, it swings back and
+// overshoots like a real stem instead of following a metronome sine.
+const springs = new Map();
 
-  // Walk the parsed L-system tree. Each node is one stem section (an F)
-  // plus its bracketed children; tips carry blossoms.
+// Gusty wind: layered incommensurate waves rather than one clean sine
+function gustAt(t, phase) {
+  return MOTION * (0.5 * Math.sin(t * 0.00042 + phase)
+                 + 0.3 * Math.sin(t * 0.0011 + phase * 1.7 + 1.3)
+                 + 0.2 * Math.sin(t * 0.0023 + phase * 2.3 + 4.1));
+}
+
+function drawPlant(g, time, dtn, growth, startX, startY, startAng, baseSegLen, plant) {
+  const breeze = input.wind;
+  const gust = gustAt(time, plant.seed * 2.1);
+  g.globalAlpha = plant.layerAlpha; // back plants render dimmer for depth
+  g.lineCap = "round";
+
   function walk(n, x, y, ang, len) {
     const depth = n.depth;
     const segmentGrowthStart = depth / (MAX_DEPTH + 1);
@@ -698,50 +831,64 @@ function drawPlant(time, growth, startX, startY, startAng, baseSegLen, plant) {
     }
     if (segGrowth <= 0) return;
 
+    // Spring dynamics for this branch: target lean from wind + gusts,
+    // integrated with damping so it wobbles and settles naturally.
+    const key = plant.name + "-" + n.id;
+    let sp = springs.get(key);
+    if (!sp) { sp = { bend: 0, vel: 0 }; springs.set(key, sp); }
+    const target = breeze * (0.10 + depth * 0.07) + gust * (0.06 + depth * 0.05);
+    sp.vel += ((target - sp.bend) * 0.020 - sp.vel * 0.11) * dtn;
+    sp.bend += sp.vel * dtn;
+
     const stepLen = (len * segGrowth) / SUBSTEPS;
-    const core = Math.max(1.1, 3.4 - depth * 0.7);
-    const lenMul = (depth === 0) ? 1.45 : (1.0 - depth * 0.1);
     const curlSeed = plant.seed * 31 + n.id;
+
+    // Stem width tapers from this node's base to where its children start
+    const w0 = Math.max(1.0, 3.7 - depth * 0.8);
+    const w1 = Math.max(0.8, 3.7 - (depth + 1) * 0.8);
 
     let curX = x;
     let curY = y;
     let curAng = ang;
 
     for (let s = 0; s < SUBSTEPS; s++) {
-      const segIdx = depth * SUBSTEPS + s;
+      const prog = s / (SUBSTEPS - 1);
 
-      // Wind sway compounds towards the tips, flowing freely
-      const windFactor = 0.015 + depth * 0.012;
+      // Natural curly vine wiggles (static shape, not motion)
+      const vineCurl = 0.06 * Math.sin(s * 0.85 + curlSeed * 2.1)
+                     + 0.02 * Math.cos((depth * SUBSTEPS + s) * 0.6 + curlSeed * 3.4);
 
-      // Natural curly vine wiggles (S-curve bends + static noise)
-      const vineCurl = 0.065 * Math.sin(s * 0.85 + curlSeed * 2.1)
-                     + 0.02 * Math.cos(segIdx * 0.6 + curlSeed * 3.4);
-
-      curAng += breeze * windFactor
-              + MOTION * (breeze * 0.008 * Math.sin(time * 0.0012 + segIdx * 0.25)
-                        + 0.003 * Math.sin(time * 0.0006 + segIdx * 0.4))
-              + vineCurl;
+      curAng += sp.bend / SUBSTEPS + vineCurl;
 
       const nx = curX + Math.cos(curAng) * stepLen;
       const ny = curY + Math.sin(curAng) * stepLen;
+      const width = w0 + (w1 - w0) * prog;
 
-      // Glow pass (Green)
-      ctx.strokeStyle = "rgba(96, 255, 140, 0.16)";
-      ctx.lineWidth = core * 4;
-      ctx.beginPath(); ctx.moveTo(curX, curY); ctx.lineTo(nx, ny); ctx.stroke();
+      // Soft ambient glow around the stem
+      g.strokeStyle = "hsla(125, 40%, 55%, 0.13)";
+      g.lineWidth = width * 3.5;
+      g.beginPath(); g.moveTo(curX, curY); g.lineTo(nx, ny); g.stroke();
 
-      // Bright core (Green)
-      ctx.strokeStyle = `hsla(${135 - depth * 6}, 100%, ${60 + depth * 4}%, 0.95)`;
-      ctx.lineWidth = core;
-      ctx.beginPath(); ctx.moveTo(curX, curY); ctx.lineTo(nx, ny); ctx.stroke();
+      // Stem body: darker at the base, lighter toward the tip
+      const light = (30 + depth * 3) + (14 * prog);
+      g.strokeStyle = `hsla(${122 - depth * 4}, 45%, ${light}%, 0.95)`;
+      g.lineWidth = width;
+      g.beginPath(); g.moveTo(curX, curY); g.lineTo(nx, ny); g.stroke();
 
-      // Draw leaf (with mobile-adaptive sizing)
-      if (s === 2) {
-        const leafSide = (segIdx % 2 === 0) ? 1 : -1;
-        const leafAng = curAng + leafSide * (Math.PI / 3.2 + MOTION * 0.08 * Math.sin(time * 0.001 + segIdx));
-        const baseLeafSize = W < 768 ? 14 : 22;
-        const leafSize = baseLeafSize * (1 - depth * 0.18) * lenMul;
-        drawLeaf(curX, curY, leafAng, leafSize, input.bloom);
+      // Thin lit edge on the sunward side
+      g.strokeStyle = "hsla(95, 50%, 68%, 0.4)";
+      g.lineWidth = Math.max(0.5, width * 0.35);
+      g.beginPath();
+      g.moveTo(curX + LIGHT.x * 0.9, curY + LIGHT.y * 0.9);
+      g.lineTo(nx + LIGHT.x * 0.9, ny + LIGHT.y * 0.9);
+      g.stroke();
+
+      // One leaf partway up each arm, alternating sides like a real stem
+      // (the trunk stays bare — tiny leaves there read as noise)
+      if (s === 2 && depth > 0) {
+        const side = (n.id % 2 === 0) ? 1 : -1;
+        const baseLeafSize = (W < 768 ? 19 : 30) * (1 - (depth - 1) * 0.15);
+        drawLeaf(g, curX, curY, curAng + side * Math.PI / 2.7, baseLeafSize, depth);
       }
 
       curX = nx;
@@ -750,7 +897,7 @@ function drawPlant(time, growth, startX, startY, startAng, baseSegLen, plant) {
 
     if (n.tip) {
       allBlossoms.push({
-        key: plant.name + "-" + n.id, // stable across frames and growth
+        key,                       // stable across frames and growth
         x: curX, y: curY,
         origX: curX, origY: curY,
         seed: plant.seed * 29 + n.id,
@@ -776,11 +923,11 @@ function drawPlant(time, growth, startX, startY, startAng, baseSegLen, plant) {
   }
 
   walk(PLANT_TREE, startX, startY, startAng, baseSegLen);
-  ctx.globalAlpha = 1;
+  g.globalAlpha = 1;
 }
 
 /* ============================================================
-   6. AMBIENT — warm gradient sky and drifting embers
+   7. AMBIENT — warm gradient sky, drifting embers, film grain
    ============================================================ */
 const particles = Array.from({ length: 40 }, () => ({
   x: Math.random(),
@@ -801,7 +948,7 @@ function drawBackground(time) {
   ctx.fillStyle = lin;
   ctx.fillRect(0, 0, W, H);
 
-  // Warm sun-glow behind the bouquet
+  // Warm sun-glow behind the bouquet — this is the scene's light source
   const sun = ctx.createRadialGradient(W * 0.62, H * 0.22, 0, W * 0.62, H * 0.22, Math.max(W, H) * 0.7);
   sun.addColorStop(0, "rgba(255, 170, 90, 0.34)");
   sun.addColorStop(0.5, "rgba(255, 140, 80, 0.12)");
@@ -823,9 +970,9 @@ function drawParticles(time) {
   for (const p of particles) {
     const px = (p.x + Math.sin(time * p.speed * 10 + p.phase) * 0.02 + input.wind * 0.01) * W;
     const py = ((p.y - time * p.speed) % 1 + 1) % 1 * H;
-    const tw = 0.22 + 0.18 * Math.sin(time * 0.002 + p.phase);
+    const tw = 0.20 + 0.16 * Math.sin(time * 0.002 + p.phase);
     ctx.globalAlpha = 1;
-    ctx.fillStyle = `hsla(38, 95%, 75%, ${tw})`;
+    ctx.fillStyle = `hsla(40, 80%, 76%, ${tw})`;
     ctx.beginPath();
     ctx.arc(px, py, p.r, 0, Math.PI * 2);
     ctx.fill();
@@ -833,47 +980,97 @@ function drawParticles(time) {
   ctx.restore();
 }
 
+// Static noise tile, laid over the frame at very low opacity for a subtle
+// filmic texture
+const grainTile = (() => {
+  const gcv = document.createElement("canvas");
+  gcv.width = gcv.height = 160;
+  const go = gcv.getContext("2d");
+  const id = go.createImageData(160, 160);
+  for (let i = 0; i < id.data.length; i += 4) {
+    const v = 110 + Math.random() * 90;
+    id.data[i] = id.data[i + 1] = id.data[i + 2] = v;
+    id.data[i + 3] = 255;
+  }
+  go.putImageData(id, 0, 0);
+  return gcv;
+})();
+let grainPattern = null;
+
+function drawGrain(time) {
+  if (!grainPattern) grainPattern = ctx.createPattern(grainTile, "repeat");
+  ctx.save();
+  ctx.globalCompositeOperation = "overlay";
+  ctx.globalAlpha = 0.05;
+  // A tiny jitter each frame keeps the grain alive like film stock
+  const jx = MOTION === 1 ? (time * 0.07) % 17 : 0;
+  const jy = MOTION === 1 ? (time * 0.05) % 13 : 0;
+  ctx.translate(-jx, -jy);
+  ctx.fillStyle = grainPattern;
+  ctx.fillRect(0, 0, W + 20, H + 20);
+  ctx.restore();
+}
+
 /* ============================================================
-   7. FALLING PETALS — flutter down when the bloom closes
+   8. FALLING PETALS — shed while closing, tumble in 3D, land
    ============================================================ */
 const fallingPetals = [];
-const PETAL_HUES = { yellow: 45, blue: 205, red: 350 };
+let prevBloom = 0.6;
+
+function spawnPetal(src) {
+  const P = PALETTES[src.plant.colorType];
+  fallingPetals.push({
+    x: src.x, y: src.y,
+    vx: (Math.random() - 0.5) * 0.6,
+    vy: 0.3 + Math.random() * 0.5,
+    rot: Math.random() * Math.PI * 2,
+    vr: (Math.random() - 0.5) * 0.05,
+    tumbleSpeed: 0.003 + Math.random() * 0.004,
+    life: 1,
+    grounded: false,
+    hue: P.outerHue + 6,
+    sat: P.outerSat,
+    size: 4 + Math.random() * 5,
+    phase: Math.random() * Math.PI * 2,
+  });
+}
 
 function updatePetals(t) {
-  // Spawn from a random open flower while the bloom is closing
-  if (MOTION === 1 && input.bloom < 0.35 && fallingPetals.length < 40 && allBlossoms.length > 0) {
-    if (Math.random() < 0.2) {
+  const closing = input.bloom < prevBloom - 0.0004;
+  prevBloom = input.bloom;
+
+  if (MOTION === 1 && fallingPetals.length < 40 && allBlossoms.length > 0) {
+    // Shed while the bloom is closing, plus a rare ambient petal drop
+    const rate = closing && input.bloom < 0.6 ? 0.25 : (input.bloom > 0.7 ? 0.008 : 0);
+    if (Math.random() < rate) {
       const src = allBlossoms[(Math.random() * allBlossoms.length) | 0];
-      if (src.reveal > 0.8) {
-        fallingPetals.push({
-          x: src.x, y: src.y,
-          vx: (Math.random() - 0.5) * 0.6,
-          vy: 0.3 + Math.random() * 0.5,
-          rot: Math.random() * Math.PI * 2,
-          vr: (Math.random() - 0.5) * 0.05,
-          life: 1,
-          hue: PETAL_HUES[src.plant.colorType],
-          size: 4 + Math.random() * 5,
-          phase: Math.random() * Math.PI * 2,
-        });
-      }
+      if (src.reveal > 0.8 && src.open > 0.15) spawnPetal(src);
     }
   }
 
+  const groundY = H - 10;
   for (let i = fallingPetals.length - 1; i >= 0; i--) {
     const p = fallingPetals[i];
-    p.vy = Math.min(p.vy + 0.01, 1.6);
-    p.x += p.vx + Math.sin(t * 0.002 + p.phase) * 0.7 + input.wind * 0.8;
-    p.y += p.vy;
-    p.rot += p.vr;
-    p.life -= 0.004;
-    if (p.life <= 0 || p.y > H + 20) { fallingPetals.splice(i, 1); continue; }
+    if (!p.grounded) {
+      p.vy = Math.min(p.vy + 0.01, 1.6);
+      p.x += p.vx + Math.sin(t * 0.002 + p.phase) * 0.7 + input.wind * 0.8;
+      p.y += p.vy;
+      p.rot += p.vr;
+      p.life -= 0.003;
+      if (p.y >= groundY) { p.grounded = true; p.y = groundY; }
+    } else {
+      p.life -= 0.008; // settle and melt away on the ground
+    }
+    if (p.life <= 0) { fallingPetals.splice(i, 1); continue; }
 
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(p.rot);
-    ctx.globalAlpha = Math.min(1, p.life * 1.5) * 0.8;
-    ctx.fillStyle = `hsla(${p.hue}, 95%, 70%, 0.9)`;
+    // Tumble: the petal flips around its long axis while falling
+    const xs = p.grounded ? 1 : 0.25 + 0.75 * Math.abs(Math.cos(t * p.tumbleSpeed + p.phase));
+    ctx.scale(xs, 1);
+    ctx.globalAlpha = Math.min(1, p.life * 1.5) * 0.85;
+    ctx.fillStyle = `hsla(${p.hue}, ${p.sat}%, 68%, 0.9)`;
     ctx.beginPath();
     ctx.ellipse(0, 0, p.size, p.size * 0.45, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -883,7 +1080,7 @@ function updatePetals(t) {
 }
 
 /* ============================================================
-   8. UI COLLISION — flowers stay clear of the glass panels.
+   9. UI COLLISION — flowers stay clear of the glass panels.
    Rects are cached (layout queries are not free) and refreshed
    on resize or occasionally, not every frame.
    ============================================================ */
@@ -948,18 +1145,23 @@ function pushOutOfBoxes(f) {
 const flowerOffsets = new Map();
 
 /* ============================================================
-   9. MAIN LOOP
+   10. MAIN LOOP
    ============================================================ */
-// Back-to-front layers: blue sits behind, red in the middle, yellow in front
+// Back-to-front layers: blue sits behind (blurred), red in the middle,
+// yellow in front
 const PLANT_STYLES = [
-  { name: "blue",   colorType: "blue",   seed: 1, sizeMul: 0.8, alphaMul: 0.75, glowMul: 0.7,  layerAlpha: 0.7 },
-  { name: "red",    colorType: "red",    seed: 2, sizeMul: 0.9, alphaMul: 0.9,  glowMul: 0.85, layerAlpha: 0.85 },
-  { name: "yellow", colorType: "yellow", seed: 0, sizeMul: 1,   alphaMul: 1,    glowMul: 1.1,  layerAlpha: 1 },
+  { name: "blue",   colorType: "blue",   seed: 1, sizeMul: 0.8, alphaMul: 0.8, glowMul: 0.7,  layerAlpha: 0.7,  back: true },
+  { name: "red",    colorType: "red",    seed: 2, sizeMul: 0.9, alphaMul: 0.9, glowMul: 0.85, layerAlpha: 0.85, back: false },
+  { name: "yellow", colorType: "yellow", seed: 0, sizeMul: 1,   alphaMul: 1,   glowMul: 1.1,  layerAlpha: 1,    back: false },
 ];
 
 let frameNo = 0;
+let lastT = 0;
+
 function render(t) {
   frameNo++;
+  const dtn = Math.max(0.2, Math.min(3, (t - lastT) / 16.7)); // frames worth of time
+  lastT = t;
 
   // Smooth the inputs so motion feels organic, not jittery.
   input.wind += (input.targetWind - input.wind) * 0.06;
@@ -987,25 +1189,36 @@ function render(t) {
     red:    { x: W * 0.74, y: -10,      ang: Math.PI / 2 + Math.PI / 40, len: H / 5.0 },
   };
 
-  // Draw the plants back-to-front (PLANT_STYLES order) and collect blossoms
+  // Draw the plants back-to-front. The blue plant renders to an offscreen
+  // layer that is composited with a blur — depth of field.
   allBlossoms = [];
+  backCtx.clearRect(0, 0, W, H);
   for (const plant of PLANT_STYLES) {
     const a = anchors[plant.name];
-    drawPlant(t, growth, a.x, a.y, a.ang, a.len, plant);
+    const g = plant.back ? backCtx : ctx;
+    drawPlant(g, t, dtn, growth, a.x, a.y, a.ang, a.len, plant);
+    if (plant.back) {
+      ctx.save();
+      if (CAN_FILTER) ctx.filter = "blur(1.4px)";
+      ctx.drawImage(backCanvas, 0, 0, W, H);
+      ctx.restore();
+    }
   }
 
   if (uiBoxesDirty || frameNo % 120 === 0) refreshUiBoxes();
 
-  // Radii for the collision solver (same formula the renderer uses)
+  // Openness and radius per flower. Buds stay shut while their branch is
+  // still extending, then open with the global bloom once it completes.
   for (const f of allBlossoms) {
-    f.r = flowerRadius(f.seed, input.bloom, f.reveal, f.plant.sizeMul);
+    f.open = input.bloom * Math.max(0, Math.min(1, (f.reveal - 0.75) / 0.25));
+    f.r = flowerRadius(f.seed, f.open, f.reveal, f.plant.sizeMul);
   }
 
   // Map to resolvedPositions array for physics solver
   const resolvedPositions = allBlossoms.map(f => ({ x: f.origX, y: f.origY, r: f.r }));
 
   // Relaxation solver (5 iterations): flowers push each other apart and
-  // stay out of the glass UI panels
+  // stay out of the glass UI panels and the screen edges
   for (let iter = 0; iter < 5; iter++) {
     for (let i = 0; i < resolvedPositions.length; i++) {
       const f1 = resolvedPositions[i];
@@ -1048,15 +1261,13 @@ function render(t) {
     f.y = f.origY + off.y;
   }
 
-  // NOTE: Connection lines are intentionally omitted. Since the displacement is small,
-  // the stem tips remain cleanly hidden behind the flower petals, preventing any visible zigzag bendings.
-
   // Draw all flowers (already in back-to-front layer order)
   for (const f of allBlossoms) {
-    drawFlower(f.x, f.y, t, f.seed, input.bloom, f.reveal, f.plant);
+    drawFlower(f, t);
   }
 
   updatePetals(t);
+  drawGrain(t);
 
   // Live readouts, video-overlay style — throttled, text writes cost layout
   if (frameNo % 6 === 0) {

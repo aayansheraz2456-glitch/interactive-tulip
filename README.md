@@ -15,11 +15,16 @@ smile, tracked through the webcam with **MediaPipe**.
 - **Three layered plants** — a yellow bouquet rising from below, a red one
   hanging from the top, and a blue one reaching in from the left. Back
   layers render smaller and dimmer for a depth-of-field feel.
-- **Look** — glowing lotus heads on neon-green stems with leaves, over a
-  warm sunset gradient, with glassmorphism UI panels and live
-  Grow / Bloom / Smile readouts. A relaxation solver keeps flowers from
-  overlapping each other and the UI panels. When the bloom closes, petals
-  flutter down.
+- **Look** — a natural palette (cream-gold, coral, lavender) with film
+  grain, one consistent light direction baked into every sprite, and
+  glassmorphism UI panels with live Grow / Bloom / Smile readouts.
+- **Realism** — flowers open petal-by-petal from sepaled buds across 7
+  pre-rendered bloom stages instead of scaling; stems taper, curve, and
+  sway on damped angular springs driven by gusty layered wind; serrated
+  leaves with veins alternate along the arms; the back plant is blurred
+  for depth of field; petals shed while the bloom closes, tumble in the
+  air, and settle on the ground. A relaxation solver keeps flowers from
+  overlapping each other, the UI panels, and the screen edges.
 - **Hand & face tracking** — click *Enable Hand Tracking* to load MediaPipe's
   HandLandmarker and FaceLandmarker (from CDN, runs fully in the browser):
   - Move your hand **left / right** → wind blows through the plants
