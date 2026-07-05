@@ -1,5 +1,9 @@
 # Interactive Tulip — Realistic Bloom
 
+**[Live demo →](https://aayansheraz.github.io/interactive-tulip/)** — works with your mouse; enable the webcam for hand & smile control.
+
+![Interactive Tulip screenshot](.github/screenshot.png)
+
 A realistic, 3D-shaded tulip — one plant, centered on screen, with soft lighting, depth-of-field and film grain — that grows, sways and blooms in response to your hand or your smile, tracked through the webcam with **MediaPipe**.
 
 ## How it works
