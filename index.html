@@ -3,34 +3,34 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#f8eee2">
-<meta property="og:title" content="Interactive Tulip — Cartoon Bloom">
-<meta property="og:description" content="A lively cartoon tulip that grows, sways and blooms with your hand, your smile, or the mouse. Canvas + MediaPipe, no build step.">
+<meta name="theme-color" content="#0b1510">
+<meta property="og:title" content="Interactive Tulip — Realistic Bloom">
+<meta property="og:description" content="A realistic 3D-shaded tulip that grows, sways, and blooms in response to your hand, smile, or mouse. Powered by Canvas and MediaPipe.">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Cpath%20d='M10%204c-2%203-2%207%200%209h12c2-2%202-6%200-9l-3%204-3-4-3%204z'%20fill='%23e53935'%20stroke='%23222'/%3E%3Cpath%20d='M16%2013v15'%20stroke='%23222'%20stroke-width='2'/%3E%3Cpath%20d='M16%2024c-4-1-7-4-7-8%204%200%207%203%207%208zm0%200c4-1%207-4%207-8-4%200-7%203-7%208z'%20fill='%232e9e4f'%20stroke='%23222'/%3E%3C/svg%3E">
-<title>Interactive Tulip — Cartoon Bloom</title>
+<title>Interactive Tulip — Realistic Bloom</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
 
   html, body {
     height: 100%;
     overflow: hidden;
-    background: #f8eee2;
+    background: #0b1510;
     font-family: "Segoe UI", system-ui, sans-serif;
-    color: #574a5c;
+    color: #e2f0e7;
   }
 
-  #stage { position: fixed; inset: 0; display: block; }
+  #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 
-  /* ---------- Glassmorphism (light theme) ---------- */
+  /* ---------- Glassmorphism (dark theme) ---------- */
   .glass {
-    background: rgba(255, 255, 255, 0.55);
-    border: 1px solid rgba(130, 90, 110, 0.18);
+    background: rgba(15, 28, 22, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 20px;
-    backdrop-filter: blur(18px) saturate(150%);
-    -webkit-backdrop-filter: blur(18px) saturate(150%);
-    box-shadow: 0 8px 32px rgba(120, 80, 100, 0.16),
-                inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45),
+                inset 0 1px 0 rgba(255, 255, 255, 0.05);
   }
 
   .hud {
@@ -38,7 +38,7 @@
     top: 24px;
     left: 26px;
     z-index: 10;
-    padding: 18px 24px;
+    padding: 20px 26px;
     pointer-events: none;
     max-width: 360px;
   }
@@ -47,7 +47,7 @@
     font-weight: 700;
     letter-spacing: 0.14em;
     text-transform: uppercase;
-    background: linear-gradient(90deg, #e0762f, #d9542b, #c93a45);
+    background: linear-gradient(90deg, #ffd54f, #ffb74d, #ffa726);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -56,7 +56,7 @@
     margin-top: 6px;
     font-size: 0.76rem;
     letter-spacing: 0.06em;
-    color: rgba(87, 74, 92, 0.8);
+    color: rgba(226, 240, 231, 0.75);
     line-height: 1.55;
   }
 
@@ -64,7 +64,7 @@
   .readouts {
     margin-top: 14px;
     padding-top: 14px;
-    border-top: 1px solid rgba(90, 60, 80, 0.15);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
   }
   .readout { margin-bottom: 12px; }
   .readout:last-child { margin-bottom: 0; }
@@ -75,32 +75,32 @@
     letter-spacing: 0.12em;
     text-transform: uppercase;
     margin-bottom: 6px;
-    color: rgba(87, 74, 92, 0.85);
+    color: rgba(226, 240, 231, 0.8);
   }
-  .readout .val { font-variant-numeric: tabular-nums; color: #c2691e; }
+  .readout .val { font-variant-numeric: tabular-nums; color: #ffb74d; }
   .readout .bar {
     height: 5px;
     border-radius: 999px;
-    background: rgba(90, 60, 80, 0.12);
+    background: rgba(255, 255, 255, 0.08);
     overflow: hidden;
   }
   .readout .fill {
     height: 100%;
     width: 0%;
     border-radius: 999px;
-    background: linear-gradient(90deg, #7cb8ff, #ffc372, #ff9457);
+    background: linear-gradient(90deg, #81c784, #ffa726, #ff7043);
   }
 
   .hint {
     margin-top: 14px;
     padding-top: 12px;
-    border-top: 1px solid rgba(90, 60, 80, 0.15);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
     font-size: 0.68rem;
     letter-spacing: 0.06em;
     line-height: 1.8;
-    color: rgba(87, 74, 92, 0.62);
+    color: rgba(226, 240, 231, 0.55);
   }
-  .hint b { color: rgba(87, 74, 92, 0.95); font-weight: 600; }
+  .hint b { color: rgba(226, 240, 231, 0.95); font-weight: 600; }
 
   /* ---------- Controls ---------- */
   .controls {
@@ -115,9 +115,9 @@
   }
   #camBtn {
     cursor: pointer;
-    border: 1px solid rgba(190, 110, 50, 0.5);
-    background: rgba(255, 170, 90, 0.18);
-    color: #a85717;
+    border: 1px solid rgba(255, 183, 77, 0.4);
+    background: rgba(255, 183, 77, 0.1);
+    color: #ffb74d;
     padding: 11px 22px;
     border-radius: 999px;
     font-size: 0.78rem;
@@ -128,18 +128,18 @@
     transition: background 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
   }
   #camBtn:hover {
-    background: rgba(255, 170, 90, 0.32);
+    background: rgba(255, 183, 77, 0.22);
     transform: translateY(-2px);
-    box-shadow: 0 8px 30px rgba(255, 150, 70, 0.35);
+    box-shadow: 0 8px 30px rgba(255, 183, 77, 0.2);
   }
   #camBtn:disabled { opacity: 0.4; cursor: wait; transform: none; }
 
   #status {
     font-size: 0.7rem;
     letter-spacing: 0.1em;
-    color: rgba(87, 74, 92, 0.65);
+    color: rgba(226, 240, 231, 0.6);
   }
-  #status.live { color: #178a4c; }
+  #status.live { color: #81c784; }
 
   #camView {
     position: fixed;
@@ -147,8 +147,8 @@
     right: 26px;
     width: 180px;
     border-radius: 16px;
-    border: 1px solid rgba(120, 80, 100, 0.25);
-    box-shadow: 0 8px 32px rgba(120, 80, 100, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
     transform: scaleX(-1);
     opacity: 0;
     transition: opacity 0.6s ease;
@@ -224,7 +224,7 @@
 
 <div class="hud glass">
   <h1>Interactive Tulip</h1>
-  <p>A cartoon tulip that grows, sways and blooms in response to your hand or smile.</p>
+  <p>A realistic 3D-shaded tulip that grows, sways and blooms in response to your hand or smile.</p>
   <div class="readouts">
     <div class="readout">
       <div class="row"><span>Grow</span><span class="val" id="growVal">0.00</span></div>
@@ -240,9 +240,9 @@
     </div>
   </div>
   <div class="hint">
-    <div><b>Hand left / right</b> — wind</div>
-    <div><b>Pinch or Smile</b> — bloom</div>
-    <div><b>No camera?</b> Mouse works too</div>
+    <div><b>Hand left / right</b> — wind lean</div>
+    <div><b>Pinch or Smile</b> — bloom tulip</div>
+    <div><b>No camera?</b> Mouse coordinates work too</div>
   </div>
 </div>
 
@@ -263,8 +263,10 @@ let W, H, DPR;
 
 function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 2);
-  W = window.innerWidth;
-  H = window.innerHeight;
+  W = window.innerWidth || 360;
+  H = window.innerHeight || 640;
+  if (W <= 0) W = 360;
+  if (H <= 0) H = 640;
   canvas.width = W * DPR;
   canvas.height = H * DPR;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -290,14 +292,16 @@ const input = {
 
 window.addEventListener("mousemove", (e) => {
   if (input.handActive || input.faceActive) return;
-  input.targetWind = (e.clientX / W) * 2 - 1;
-  input.targetBloom = 1 - e.clientY / H;
+  if (W > 10 && H > 10) {
+    input.targetWind = (e.clientX / W) * 2 - 1;
+    input.targetBloom = 1 - e.clientY / H;
+  }
 });
 
 let lastTouchTime = 0;
 window.addEventListener("touchmove", (e) => {
   if (input.handActive || input.faceActive) return;
-  if (e.touches && e.touches.length > 0) {
+  if (e.touches && e.touches.length > 0 && W > 10 && H > 10) {
     const t0 = e.touches[0];
     input.targetWind = (t0.clientX / W) * 2 - 1;
     input.targetBloom = 1 - t0.clientY / H;
@@ -440,16 +444,8 @@ camBtn.addEventListener("click", async () => {
 });
 
 /* ============================================================
-   3. THE TULIP — one plant, three stems, cartoon style with
-   flat fills and bold outlines, matching the reference image
+   3. PHYSICS CONFIGURATION
    ============================================================ */
-const OUTLINE = "#1c1c1c";
-const RED_SIDE = "#c62b2b";
-const RED_FRONT = "#e53935";
-const RED_CUP = "#b71c1c";
-const GREEN_DARK = "#2e9e4f";
-const GREEN_LIGHT = "#55c26a";
-
 // Stems fan out like the reference: left is tallest, middle sits in
 // front and shortest, right in between. Each has its own sway spring.
 const STEMS = [
@@ -458,8 +454,7 @@ const STEMS = [
   { rel:  0.150, hFrac: 0.45, bow:  0.050, phase: 4.2, delay: 0.08, seed: 3, bend: 0, vel: 0 },
 ];
 
-// Base leaves, two greens like the image; even indices draw behind the
-// stems, odd ones in front
+// Base leaves: relative position, length fraction, width, lean, dark shading
 const LEAVES = [
   { rel: -0.105, len: 0.29, width: 0.050, lean: -0.60, dark: false, phase: 0.3, delay: 0.00 },
   { rel: -0.055, len: 0.35, width: 0.056, lean: -0.28, dark: true,  phase: 1.1, delay: 0.05 },
@@ -475,89 +470,387 @@ function easeOutBack(x) {
 }
 function clamp01(x) { return Math.max(0, Math.min(1, x)); }
 
-// Gusty wind: layered incommensurate waves rather than one clean sine
+// Gusty wind: layered wave frequencies for a natural organic breeze
 function gustAt(t, phase) {
   return MOTION * (0.5 * Math.sin(t * 0.00042 + phase)
                  + 0.3 * Math.sin(t * 0.0011 + phase * 1.7 + 1.3)
                  + 0.2 * Math.sin(t * 0.0023 + phase * 2.3 + 4.1));
 }
 
-// The cartoon tulip head: two side petals, a front petal with a center
-// crease, and a rounded cup base. `open` swings the side petals outward.
-function drawTulipHead(x, y, ang, s, open, t, seed) {
-  if (s < 1) return;
-  const w = s * 0.78;
-  const h = s;
-  const lw = Math.max(2, s * 0.05);
-
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(ang);
-  // Cartoon breathing: a tiny squash-and-stretch cycle
-  const sq = MOTION * 0.022 * Math.sin(t * 0.0018 + seed * 2.4);
-  ctx.scale(1 - sq, 1 + sq);
-
-  ctx.lineJoin = "round";
-  ctx.lineCap = "round";
-  ctx.strokeStyle = OUTLINE;
-  ctx.lineWidth = lw;
-
-  // Small rounded cup bottom tucked behind the petals
-  ctx.beginPath();
-  ctx.ellipse(0, -h * 0.10, w * 0.28, h * 0.11, 0, 0, Math.PI * 2);
-  ctx.fillStyle = RED_CUP;
-  ctx.fill();
-  ctx.stroke();
-
-  // Side petals: tall, with pointed tips, swinging out as the tulip opens
-  const spread = 0.70 + open * 0.5;
-  const tipY = -h * (0.92 + open * 0.12);
-  for (const dir of [-1, 1]) {
-    ctx.beginPath();
-    ctx.moveTo(0, -h * 0.05);
-    ctx.bezierCurveTo(dir * w * 0.46 * spread, -h * 0.06,
-                      dir * w * 0.58 * spread, -h * 0.55,
-                      dir * w * 0.31 * spread, tipY);
-    ctx.bezierCurveTo(dir * w * 0.20 * spread, tipY + h * 0.03,
-                      dir * w * 0.08, -h * 0.62,
-                      dir * w * 0.04, -h * 0.24);
-    ctx.bezierCurveTo(dir * w * 0.02, -h * 0.10, 0, -h * 0.06, 0, -h * 0.05);
-    ctx.closePath();
-    ctx.fillStyle = RED_SIDE;
-    ctx.fill();
-    ctx.stroke();
+/* ============================================================
+   4. DEWDROP RENDERING UTILITY
+   ============================================================ */
+let globalDewdropGrad = null;
+function drawDewdrop(ctx, x, y, r) {
+  if (!globalDewdropGrad) {
+    globalDewdropGrad = ctx.createRadialGradient(0.2, 0.2, 0, 0, 0, 1);
+    globalDewdropGrad.addColorStop(0, "rgba(255, 255, 255, 0.32)");
+    globalDewdropGrad.addColorStop(0.7, "rgba(255, 255, 255, 0.04)");
+    globalDewdropGrad.addColorStop(1, "rgba(0, 0, 0, 0.15)");
   }
 
-  // Front petal: a tall cup face with a gently rounded top
-  const cw = w * 0.38 * (0.85 + open * 0.25);
-  const chh = h * (0.72 + open * 0.06);
+  ctx.save();
+  // Ambient drop shadow
   ctx.beginPath();
-  ctx.moveTo(-cw, -h * 0.09);
-  ctx.bezierCurveTo(-cw * 1.12, -chh * 0.58, -cw * 0.72, -chh, 0, -chh);
-  ctx.bezierCurveTo(cw * 0.72, -chh, cw * 1.12, -chh * 0.58, cw, -h * 0.09);
-  ctx.bezierCurveTo(cw * 0.5, -h * 0.005, -cw * 0.5, -h * 0.005, -cw, -h * 0.09);
-  ctx.closePath();
-  ctx.fillStyle = RED_FRONT;
+  ctx.arc(x + r * 0.12, y + r * 0.12, r, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(0, 0, 0, 0.18)";
   ctx.fill();
-  ctx.stroke();
 
-  // Center crease, like the reference
+  // Glass body with light refraction highlight (bottom-right)
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(r, r);
+  ctx.fillStyle = globalDewdropGrad;
   ctx.beginPath();
-  ctx.moveTo(0, -h * 0.08);
-  ctx.lineTo(0, -chh * 0.86);
-  ctx.lineWidth = lw * 0.7;
+  ctx.arc(0, 0, 1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Sharp specular light highlight spot (top-left)
+  ctx.beginPath();
+  ctx.arc(x - r * 0.35, y - r * 0.35, r * 0.18, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+  ctx.fill();
+  
+  ctx.restore();
+}
+
+/* ============================================================
+   5. ATMOSPHERIC RENDERERS (Background, Lightbeams, Pollen)
+   ============================================================ */
+const motes = Array.from({ length: 24 }, () => ({
+  x: Math.random(),
+  y: Math.random(),
+  r: 1 + Math.random() * 2.0,
+  speed: 0.00003 + Math.random() * 0.00005,
+  phase: Math.random() * Math.PI * 2,
+}));
+
+function drawVolumetricBackground(ctx, W, H, t) {
+  // Deep dark-forest gradient backdrop
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+  bgGrad.addColorStop(0, "#08110b");  // Very dark slate green
+  bgGrad.addColorStop(0.5, "#0e1a12"); // Moody moss green
+  bgGrad.addColorStop(1, "#181410");   // Earthy dark brown ground
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Soft dawn sunburst halo in the top-left corner
+  const sunHalo = ctx.createRadialGradient(
+    W * 0.1, H * 0.08, 0,
+    W * 0.1, H * 0.08, Math.max(W, H) * 0.7
+  );
+  sunHalo.addColorStop(0, "rgba(255, 236, 179, 0.16)"); // Warm amber
+  sunHalo.addColorStop(0.4, "rgba(255, 204, 128, 0.04)"); // Golden haze
+  sunHalo.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = sunHalo;
+  ctx.fillRect(0, 0, W, H);
+
+  // Volumetric sunbeam light rays filtering down
+  ctx.save();
+  ctx.translate(W * 0.08, -H * 0.1);
+  const rayAngle = 0.52 + Math.sin(t * 0.00035) * 0.02; // Sway rays gently in the breeze
+  ctx.rotate(rayAngle);
+
+  // Ray 1 (Broad)
+  const rayGrad1 = ctx.createLinearGradient(0, 0, 0, H * 1.6);
+  rayGrad1.addColorStop(0, "rgba(255, 250, 230, 0.05)");
+  rayGrad1.addColorStop(0.5, "rgba(255, 250, 230, 0.015)");
+  rayGrad1.addColorStop(1, "rgba(255, 250, 230, 0)");
+  ctx.fillStyle = rayGrad1;
+  ctx.beginPath();
+  ctx.moveTo(-150, 0);
+  ctx.lineTo(80, 0);
+  ctx.lineTo(380, H * 1.7);
+  ctx.lineTo(-50, H * 1.7);
+  ctx.closePath();
+  ctx.fill();
+
+  // Ray 2 (Narrower, brighter accent)
+  const rayGrad2 = ctx.createLinearGradient(0, 0, 0, H * 1.6);
+  rayGrad2.addColorStop(0, "rgba(255, 250, 230, 0.07)");
+  rayGrad2.addColorStop(0.45, "rgba(255, 250, 230, 0.022)");
+  rayGrad2.addColorStop(1, "rgba(255, 250, 230, 0)");
+  ctx.fillStyle = rayGrad2;
+  ctx.beginPath();
+  ctx.moveTo(120, 0);
+  ctx.lineTo(220, 0);
+  ctx.lineTo(580, H * 1.5);
+  ctx.lineTo(400, H * 1.5);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.restore();
+}
+
+let globalPollenGrad = null;
+function drawGlowingPollen(ctx, t, W, H) {
+  if (!globalPollenGrad) {
+    globalPollenGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    globalPollenGrad.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+    globalPollenGrad.addColorStop(0.2, "rgba(255, 224, 130, 0.65)"); // Amber core
+    globalPollenGrad.addColorStop(0.6, "rgba(255, 179, 0, 0.12)");  // Soft gold halo
+    globalPollenGrad.addColorStop(1, "rgba(255, 179, 0, 0)");
+  }
+
+  for (const p of motes) {
+    // Drifts laterally with input wind and slightly downwards
+    const windLean = input.wind * 2.5;
+    const px = ((p.x + Math.sin(t * p.speed * 9 + p.phase) * 0.03 + windLean * 0.08) % 1 + 1) % 1 * W;
+    const py = ((p.y - t * p.speed - Math.abs(input.wind) * 0.012) % 1 + 1) % 1 * H;
+
+    const coreR = p.r;
+    const glowR = p.r * 3.8;
+
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.scale(glowR, glowR);
+    ctx.fillStyle = globalPollenGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, 1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+/* ============================================================
+   5.5. BOUQUET WRAPPING & RIBBON DRAWING
+   ============================================================ */
+function drawBouquetWrapBack(ctx, cx, baseY, S, growth) {
+  if (growth < 0.15) return;
+  const p = clamp01((growth - 0.15) / 0.85);
+
+  const w = S * 0.15 * p;
+  const h = S * 0.18 * p;
+  
+  ctx.save();
+  ctx.lineJoin = "round";
+
+  // Back paper wrap (flared cone behind stems)
+  const paperGrad = ctx.createLinearGradient(cx - w, baseY - h, cx + w, baseY + h);
+  paperGrad.addColorStop(0, "#d8b4b4"); // Dusty pink shadow
+  paperGrad.addColorStop(0.5, "#cca0a0");
+  paperGrad.addColorStop(1, "#b58787"); // Darker base
+  
+  ctx.fillStyle = paperGrad;
+  ctx.beginPath();
+  ctx.moveTo(cx - S * 0.04 * p, baseY + S * 0.08 * p);
+  ctx.bezierCurveTo(
+    cx - S * 0.08 * p, baseY + S * 0.08 * p,
+    cx - S * 0.16 * p, baseY - S * 0.05 * p,
+    cx - S * 0.18 * p, baseY - S * 0.14 * p
+  );
+  ctx.lineTo(cx + S * 0.18 * p, baseY - S * 0.14 * p);
+  ctx.bezierCurveTo(
+    cx + S * 0.16 * p, baseY - S * 0.05 * p,
+    cx + S * 0.08 * p, baseY + S * 0.08 * p,
+    cx + S * 0.04 * p, baseY + S * 0.08 * p
+  );
+  ctx.closePath();
+  ctx.fill();
+
+  // Subtle paper texture outline
+  ctx.strokeStyle = "rgba(120, 80, 80, 0.25)";
+  ctx.lineWidth = 1;
   ctx.stroke();
 
   ctx.restore();
 }
 
-// A long pointed tulip leaf rising from the base, waving gently
-function drawTulipLeaf(bx, by, S, leaf, t, growth) {
+function drawBouquetWrapFront(ctx, cx, baseY, S, growth, t) {
+  if (growth < 0.15) return;
+  const p = clamp01((growth - 0.15) / 0.85);
+
+  const w = S * 0.15 * p;
+  const h = S * 0.18 * p;
+
+  ctx.save();
+  ctx.lineJoin = "round";
+
+  // Front wrapping paper flaps (crossing collar)
+  // Left Flap
+  const leftFlapGrad = ctx.createLinearGradient(cx - w, baseY - h, cx, baseY + h);
+  leftFlapGrad.addColorStop(0, "#ebd0d0"); // Highlight light pink
+  leftFlapGrad.addColorStop(1, "#c59898");
+  
+  ctx.fillStyle = leftFlapGrad;
+  ctx.beginPath();
+  ctx.moveTo(cx - S * 0.04 * p, baseY + S * 0.08 * p);
+  ctx.lineTo(cx - S * 0.15 * p, baseY - S * 0.12 * p);
+  ctx.quadraticCurveTo(cx + S * 0.02 * p, baseY - S * 0.06 * p, cx + S * 0.08 * p, baseY - S * 0.03 * p);
+  ctx.lineTo(cx - S * 0.01 * p, baseY + S * 0.08 * p);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "rgba(120, 80, 80, 0.22)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Right Flap (overlapping left flap)
+  const rightFlapGrad = ctx.createLinearGradient(cx, baseY - h, cx + w, baseY + h);
+  rightFlapGrad.addColorStop(0, "#f2dadb"); // Slightly warmer highlight
+  rightFlapGrad.addColorStop(1, "#bd8f90");
+  
+  ctx.fillStyle = rightFlapGrad;
+  ctx.beginPath();
+  ctx.moveTo(cx + S * 0.04 * p, baseY + S * 0.08 * p);
+  ctx.lineTo(cx + S * 0.15 * p, baseY - S * 0.12 * p);
+  ctx.quadraticCurveTo(cx - S * 0.02 * p, baseY - S * 0.06 * p, cx - S * 0.08 * p, baseY - S * 0.03 * p);
+  ctx.lineTo(cx + S * 0.01 * p, baseY + S * 0.08 * p);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Satin Ribbon Band tied at the waist (around baseY + S * 0.02)
+  const ry = baseY + S * 0.025 * p;
+  const rw = S * 0.042 * p;
+  const rh = S * 0.015 * p;
+
+  const ribbonGrad = ctx.createLinearGradient(cx - rw, ry, cx + rw, ry);
+  ribbonGrad.addColorStop(0, "#ffb300"); // Rich gold
+  ribbonGrad.addColorStop(0.3, "#ffe082"); // Shiny champagne highlight
+  ribbonGrad.addColorStop(0.7, "#ffa000"); // Warm gold
+  ribbonGrad.addColorStop(1, "#ff6f00");   // Shadow gold
+
+  ctx.fillStyle = ribbonGrad;
+  ctx.beginPath();
+  ctx.ellipse(cx, ry, rw, rh, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(180, 100, 10, 0.3)";
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+
+  // Ribbon Bow Loops
+  ctx.save();
+  ctx.translate(cx, ry);
+  
+  const loopW = S * 0.035 * p;
+  const loopH = S * 0.018 * p;
+
+  // Left Loop
+  ctx.beginPath();
+  ctx.ellipse(-loopW * 0.8, -loopH * 0.1, loopW * 0.8, loopH * 0.4, -0.22, 0, Math.PI * 2);
+  ctx.fillStyle = ribbonGrad;
+  ctx.fill();
+  ctx.stroke();
+
+  // Right Loop
+  ctx.beginPath();
+  ctx.ellipse(loopW * 0.8, -loopH * 0.1, loopW * 0.8, loopH * 0.4, 0.22, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Knot center
+  ctx.beginPath();
+  ctx.arc(0, 0, S * 0.011 * p, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Ribbon Tails swaying in the wind
+  const windFactor = input.wind * S * 0.04 * p;
+  const swayLeft = Math.sin(t * 0.0022) * S * 0.012 * p;
+  const swayRight = Math.cos(t * 0.0018) * S * 0.012 * p;
+
+  ctx.lineWidth = S * 0.009 * p;
+  ctx.strokeStyle = ribbonGrad;
+  ctx.lineCap = "round";
+
+  // Left Tail
+  ctx.beginPath();
+  ctx.moveTo(-S * 0.005 * p, S * 0.005 * p);
+  ctx.quadraticCurveTo(
+    -S * 0.035 * p + windFactor * 0.5, S * 0.05 * p,
+    -S * 0.05 * p + windFactor + swayLeft, S * 0.09 * p
+  );
+  ctx.stroke();
+
+  // Right Tail
+  ctx.beginPath();
+  ctx.moveTo(S * 0.005 * p, S * 0.005 * p);
+  ctx.quadraticCurveTo(
+    S * 0.02 * p + windFactor * 0.5, S * 0.055 * p,
+    S * 0.04 * p + windFactor + swayRight, S * 0.10 * p
+  );
+  ctx.stroke();
+
+  ctx.restore();
+  ctx.restore();
+}
+
+/* ============================================================
+   6. ORGANIC 3D STEM DRAWING
+   ============================================================ */
+function draw3DStem(ctx, bx, by, ctrlX, ctrlY, hx, hy, p, maxRadius, lightAngle) {
+  const N = 28;
+  const upto = Math.max(2, Math.round(N * p));
+  const leftSide = [];
+  const rightSide = [];
+
+  for (let k = 0; k <= upto; k++) {
+    const u = (k / N) * p;
+    const mt = 1 - u;
+
+    // Coordinate on quadratic Bezier stem curve
+    const x = mt * mt * bx + 2 * mt * u * ctrlX + u * u * hx;
+    const y = mt * mt * by + 2 * mt * u * ctrlY + u * u * hy;
+
+    // First derivative (tangent vector)
+    const tx = 2 * mt * (ctrlX - bx) + 2 * u * (hx - ctrlX);
+    const ty = 2 * mt * (ctrlY - by) + 2 * u * (hy - ctrlY);
+    const len = Math.hypot(tx, ty) || 1;
+
+    // Perpendicular normal vector pointing left
+    const nx = -ty / len;
+    const ny = tx / len;
+
+    // Taper radius slightly toward the tulip head
+    const radius = maxRadius * (1 - 0.35 * u);
+
+    leftSide.push({ x: x + nx * radius, y: y + ny * radius });
+    rightSide.push({ x: x - nx * radius, y: y - ny * radius });
+  }
+
+  // Draw cylindrical stem envelope
+  ctx.beginPath();
+  ctx.moveTo(leftSide[0].x, leftSide[0].y);
+  for (let k = 1; k < leftSide.length; k++) {
+    ctx.lineTo(leftSide[k].x, leftSide[k].y);
+  }
+  for (let k = rightSide.length - 1; k >= 0; k--) {
+    ctx.lineTo(rightSide[k].x, rightSide[k].y);
+  }
+  ctx.closePath();
+
+  // Create 3D cylindrical lighting gradient across the stem width
+  const midK = Math.floor(leftSide.length / 2);
+  const stemGrad = ctx.createLinearGradient(
+    leftSide[midK].x, leftSide[midK].y,
+    rightSide[midK].x, rightSide[midK].y
+  );
+  stemGrad.addColorStop(0, "#4caf50");   // Highlight edge
+  stemGrad.addColorStop(0.2, "#8bc34a"); // Gloss line
+  stemGrad.addColorStop(0.65, "#2e7d32"); // Mid body green
+  stemGrad.addColorStop(0.9, "#1b5e20");  // Shadow side
+  stemGrad.addColorStop(1, "#274e13");   // Bounce light on the dark edge
+
+  ctx.fillStyle = stemGrad;
+  ctx.fill();
+
+  // Draw outline softly to emphasize form
+  ctx.strokeStyle = "rgba(10, 35, 15, 0.22)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+/* ============================================================
+   7. DETAILED LEAF RENDERING (Veined, Folded, 3D Sheen)
+   ============================================================ */
+function drawRealisticLeaf(ctx, bx, by, S, leaf, t, growth) {
   const p = clamp01((growth * 1.5 - leaf.delay) / 0.8);
   if (p <= 0.02) return;
-  // Leaves bloom too: they stretch a little with the bloom control
-  const len = H * leaf.len * p * (0.78 + 0.22 * input.bloom);
-  const wd = S * leaf.width * (0.6 + 0.4 * p);
+
+  const portrait = H > W * 1.15;
+  const len = S * leaf.len * (portrait ? 1.6 : 1.1) * p * (0.78 + 0.22 * input.bloom);
+  const wd = S * leaf.width * (0.65 + 0.35 * p);
   const x0 = bx + S * leaf.rel;
 
   const sway = MOTION * Math.sin(t * 0.0011 + leaf.phase) * len * 0.045
@@ -565,129 +858,466 @@ function drawTulipLeaf(bx, by, S, leaf, t, growth) {
   const tipX = x0 + leaf.lean * len * 0.55 + sway;
   const tipY = by - len;
 
+  // Midrib crease control point
+  const ctrlX = x0 + leaf.lean * len * 0.22 + sway * 0.5;
+  const ctrlY = by - len * 0.45;
+
+  // Left boundary control points
+  const cpL1_x = x0 - wd * 0.85 + leaf.lean * len * 0.10;
+  const cpL1_y = by - len * 0.45;
+  const cpL2_x = tipX - wd * 0.40;
+  const cpL2_y = tipY + len * 0.28;
+
+  // Right boundary control points
+  const cpR1_x = tipX + wd * 0.18;
+  const cpR1_y = tipY + len * 0.30;
+  const cpR2_x = x0 + wd * 0.85 + leaf.lean * len * 0.18;
+  const cpR2_y = by - len * 0.42;
+
+  // Since light comes from top-left, leaf lean determines which half catches highlight
+  const isLeftLight = leaf.lean >= 0;
+
+  // 1. Draw LEFT half of the leaf
   ctx.beginPath();
-  ctx.moveTo(x0 - wd / 2, by);
-  ctx.bezierCurveTo(x0 - wd * 0.85 + leaf.lean * len * 0.10, by - len * 0.45,
-                    tipX - wd * 0.40, tipY + len * 0.28,
-                    tipX, tipY);
-  ctx.bezierCurveTo(tipX + wd * 0.18, tipY + len * 0.30,
-                    x0 + wd * 0.85 + leaf.lean * len * 0.18, by - len * 0.42,
-                    x0 + wd / 2, by);
+  ctx.moveTo(x0, by);
+  ctx.bezierCurveTo(cpL1_x, cpL1_y, cpL2_x, cpL2_y, tipX, tipY);
+  ctx.quadraticCurveTo(ctrlX, ctrlY, x0, by);
   ctx.closePath();
-  ctx.fillStyle = leaf.dark ? GREEN_DARK : GREEN_LIGHT;
+
+  const gradL = ctx.createLinearGradient(x0 - wd * 0.5, by, tipX, tipY);
+  if (isLeftLight) {
+    gradL.addColorStop(0, "#43a047");
+    gradL.addColorStop(0.5, "#66bb6a");
+    gradL.addColorStop(1, "#81c784");
+  } else {
+    gradL.addColorStop(0, "#1b5e20");
+    gradL.addColorStop(0.5, "#2e7d32");
+    gradL.addColorStop(1, "#388e3c");
+  }
+  ctx.fillStyle = gradL;
   ctx.fill();
-  ctx.strokeStyle = OUTLINE;
-  ctx.lineWidth = Math.max(1.6, S * 0.007);
-  ctx.lineJoin = "round";
-  ctx.stroke();
-}
 
-/* ============================================================
-   4. AMBIENT — pastel sky, drifting motes, soft ground shadow
-   ============================================================ */
-const motes = Array.from({ length: 26 }, () => ({
-  x: Math.random(),
-  y: Math.random(),
-  r: 1 + Math.random() * 2.2,
-  speed: 0.00002 + Math.random() * 0.00005,
-  phase: Math.random() * Math.PI * 2,
-}));
+  // 2. Draw RIGHT half of the leaf
+  ctx.beginPath();
+  ctx.moveTo(x0, by);
+  ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
+  ctx.bezierCurveTo(cpR1_x, cpR1_y, cpR2_x, cpR2_y, x0, by);
+  ctx.closePath();
 
-function drawBackground() {
-  const lin = ctx.createLinearGradient(0, 0, 0, H);
-  lin.addColorStop(0, "#fdf3e3");
-  lin.addColorStop(0.55, "#f9e9e3");
-  lin.addColorStop(1, "#f2dde6");
-  ctx.fillStyle = lin;
-  ctx.fillRect(0, 0, W, H);
+  const gradR = ctx.createLinearGradient(x0, by, tipX + wd * 0.5, tipY);
+  if (!isLeftLight) {
+    gradR.addColorStop(0, "#43a047");
+    gradR.addColorStop(0.5, "#66bb6a");
+    gradR.addColorStop(1, "#81c784");
+  } else {
+    gradR.addColorStop(0, "#1b5e20");
+    gradR.addColorStop(0.5, "#2e7d32");
+    gradR.addColorStop(1, "#388e3c");
+  }
+  ctx.fillStyle = gradR;
+  ctx.fill();
 
-  // Soft warm halo behind the tulip
-  const halo = ctx.createRadialGradient(W * 0.5, H * 0.45, 0, W * 0.5, H * 0.45, Math.max(W, H) * 0.55);
-  halo.addColorStop(0, "rgba(255, 214, 165, 0.35)");
-  halo.addColorStop(1, "rgba(255, 214, 165, 0)");
-  ctx.fillStyle = halo;
-  ctx.fillRect(0, 0, W, H);
-}
+  // 3. Waxy Glaucous Sheen overlay (clipped to the leaf boundary)
+  ctx.save();
+  // Clip drawing to overall leaf silhouette
+  ctx.beginPath();
+  ctx.moveTo(x0, by);
+  ctx.bezierCurveTo(cpL1_x, cpL1_y, cpL2_x, cpL2_y, tipX, tipY);
+  ctx.bezierCurveTo(cpR1_x, cpR1_y, cpR2_x, cpR2_y, x0, by);
+  ctx.closePath();
+  ctx.clip();
 
-function drawMotes(t) {
-  for (const p of motes) {
-    const px = (p.x + Math.sin(t * p.speed * 10 + p.phase) * 0.02 + input.wind * 0.01) * W;
-    const py = ((p.y - t * p.speed) % 1 + 1) % 1 * H;
-    const tw = 0.18 + 0.14 * Math.sin(t * 0.002 + p.phase);
-    ctx.fillStyle = `rgba(214, 150, 110, ${tw})`;
+  const sheenGrad = ctx.createLinearGradient(x0 - wd, by - len * 0.5, x0 + wd, by - len * 0.5);
+  sheenGrad.addColorStop(0, "rgba(224, 242, 241, 0.14)");
+  sheenGrad.addColorStop(isLeftLight ? 0.25 : 0.75, "rgba(224, 242, 241, 0.22)");
+  sheenGrad.addColorStop(1, "rgba(224, 242, 241, 0.0)");
+  ctx.fillStyle = sheenGrad;
+  ctx.fillRect(x0 - wd, by - len, wd * 2, len);
+
+  // Parallel vein lines running from base to tip (monocot leaves)
+  ctx.strokeStyle = isLeftLight ? "rgba(255, 255, 255, 0.16)" : "rgba(255, 255, 255, 0.08)";
+  ctx.lineWidth = 0.8;
+  const numVeins = 3;
+  for (let v = 1; v <= numVeins; v++) {
+    const f = v / (numVeins + 1);
+    // Left half veins
     ctx.beginPath();
-    ctx.arc(px, py, p.r, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(x0 - wd * 0.4 * f, by);
+    ctx.bezierCurveTo(
+      cpL1_x * (1 - f) + ctrlX * f, cpL1_y,
+      cpL2_x * (1 - f) + ctrlX * f, cpL2_y,
+      tipX, tipY
+    );
+    ctx.stroke();
+
+    // Right half veins
+    ctx.beginPath();
+    ctx.moveTo(x0 + wd * 0.4 * f, by);
+    ctx.bezierCurveTo(
+      cpR2_x * (1 - f) + ctrlX * f, cpR2_y,
+      cpR1_x * (1 - f) + ctrlX * f, cpR1_y,
+      tipX, tipY
+    );
+    ctx.stroke();
+  }
+
+  ctx.restore();
+
+  // 4. Central midrib vein line
+  ctx.beginPath();
+  ctx.moveTo(x0, by);
+  ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
+  ctx.strokeStyle = isLeftLight ? "rgba(255, 255, 255, 0.32)" : "rgba(255, 255, 255, 0.15)";
+  ctx.lineWidth = Math.max(1, S * 0.0035);
+  ctx.stroke();
+
+  // Soft leaf perimeter outline
+  ctx.beginPath();
+  ctx.moveTo(x0, by);
+  ctx.bezierCurveTo(cpL1_x, cpL1_y, cpL2_x, cpL2_y, tipX, tipY);
+  ctx.bezierCurveTo(cpR1_x, cpR1_y, cpR2_x, cpR2_y, x0, by);
+  ctx.strokeStyle = "rgba(10, 35, 15, 0.28)";
+  ctx.lineWidth = 0.9;
+  ctx.stroke();
+
+  // 5. Draw a dewdrop on one leaf edge (when fully grown)
+  if (p > 0.65) {
+    const t_val = 0.62;
+    const mt = 1 - t_val;
+    const dropX = mt * mt * mt * x0 + 3 * mt * mt * t_val * cpL1_x + 3 * mt * t_val * t_val * cpL2_x + t_val * t_val * t_val * tipX;
+    const dropY = mt * mt * mt * by + 3 * mt * mt * t_val * cpL1_y + 3 * mt * t_val * t_val * cpL2_y + t_val * t_val * t_val * tipY;
+    drawDewdrop(ctx, dropX, dropY, 4.5);
   }
 }
 
 /* ============================================================
-   5. FALLING PETALS — cartoon petals shed while closing
+   8. TULIP HEAD RENDERING (Whorls, Sunset Petals, Reproductive Center)
+   ============================================================ */
+function drawSingleStamen(ctx, h, bloom, index) {
+  const angle = (index * 2 * Math.PI) / 6 - Math.PI / 2;
+  const spread = h * 0.11 * bloom; // Fan out filament tips as cup opens
+
+  const baseX = Math.cos(angle) * h * 0.025;
+  const baseY = -h * 0.02;
+
+  const tipX = Math.cos(angle) * (h * 0.045 + spread);
+  const tipY = -h * 0.19 - bloom * h * 0.04;
+
+  // 1. Draw filament stalk
+  ctx.beginPath();
+  ctx.moveTo(baseX, baseY);
+  ctx.quadraticCurveTo(
+    (baseX + tipX) * 0.5 + Math.sin(angle) * 2,
+    (baseY + tipY) * 0.5,
+    tipX,
+    tipY
+  );
+  ctx.strokeStyle = "#e2f0d9"; // Pale lime green
+  ctx.lineWidth = h * 0.015;
+  ctx.lineCap = "round";
+  ctx.stroke();
+
+  // 2. Draw dark double-lobed pollen anther
+  ctx.save();
+  ctx.translate(tipX, tipY);
+  ctx.rotate(angle + Math.PI / 2);
+
+  const antherW = h * 0.026;
+  const antherH = h * 0.048;
+
+  const antherGrad = ctx.createLinearGradient(-antherW, 0, antherW, 0);
+  antherGrad.addColorStop(0, "#2c1c30");  // Deep purple-black
+  antherGrad.addColorStop(0.5, "#4e342e"); // Cocoa brown
+  antherGrad.addColorStop(1, "#180f1a");
+
+  // Left lobe
+  ctx.beginPath();
+  ctx.ellipse(-antherW * 0.42, 0, antherW * 0.5, antherH * 0.5, 0, 0, Math.PI * 2);
+  ctx.fillStyle = antherGrad;
+  ctx.fill();
+
+  // Right lobe
+  ctx.beginPath();
+  ctx.ellipse(antherW * 0.42, 0, antherW * 0.5, antherH * 0.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Glowing pollen grains dusting the anther
+  ctx.fillStyle = "rgba(253, 216, 53, 0.85)";
+  ctx.beginPath();
+  ctx.arc(-antherW * 0.6, -antherH * 0.22, h * 0.007, 0, Math.PI * 2);
+  ctx.arc(antherW * 0.58, -antherH * 0.1, h * 0.006, 0, Math.PI * 2);
+  ctx.arc(-antherW * 0.5, antherH * 0.2, h * 0.006, 0, Math.PI * 2);
+  ctx.arc(antherW * 0.62, antherH * 0.28, h * 0.007, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawInternalOrgans(ctx, h, bloom) {
+  if (bloom < 0.05) return; // Completely hidden when tulip cup is closed
+
+  const pistilHeight = h * 0.27;
+  const pistilRadius = h * 0.038;
+
+  ctx.save();
+  // Fade in organs as petals separate
+  ctx.globalAlpha = Math.min(1, (bloom - 0.05) * 4);
+
+  // 1. Draw BACK stamens (indices 3, 4, 5) behind the pistil
+  for (let i = 3; i < 6; i++) {
+    drawSingleStamen(ctx, h, bloom, i);
+  }
+
+  // 2. Draw Central Pistil (Green column + 3-lobed cream stigma)
+  const pistilGrad = ctx.createLinearGradient(-pistilRadius, 0, pistilRadius, 0);
+  pistilGrad.addColorStop(0, "#558b2f");   // Olive shadow
+  pistilGrad.addColorStop(0.35, "#7cb342"); // Lime body
+  pistilGrad.addColorStop(1, "#c5e1a5");   // Highlight edge
+
+  ctx.beginPath();
+  ctx.moveTo(-pistilRadius, 0);
+  ctx.lineTo(-pistilRadius * 0.8, -pistilHeight);
+  ctx.lineTo(pistilRadius * 0.8, -pistilHeight);
+  ctx.lineTo(pistilRadius, 0);
+  ctx.closePath();
+  ctx.fillStyle = pistilGrad;
+  ctx.fill();
+
+  // Stigma (Star top)
+  ctx.save();
+  ctx.translate(0, -pistilHeight);
+  const stigmaRad = pistilRadius * 1.35;
+  ctx.beginPath();
+  for (let k = 0; k < 3; k++) {
+    const stigmaAngle = (k * 2 * Math.PI) / 3 - Math.PI / 2;
+    const rx = Math.cos(stigmaAngle) * stigmaRad;
+    const ry = Math.sin(stigmaAngle) * stigmaRad;
+    ctx.ellipse(rx * 0.48, ry * 0.48, stigmaRad * 0.75, stigmaRad * 0.4, stigmaAngle, 0, Math.PI * 2);
+  }
+  ctx.fillStyle = "#f1f8e9"; // Soft cream
+  ctx.fill();
+  ctx.strokeStyle = "#c5e1a5";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.restore();
+
+  // 3. Draw FRONT stamens (indices 0, 1, 2) in front of the pistil
+  for (let i = 0; i < 3; i++) {
+    drawSingleStamen(ctx, h, bloom, i);
+  }
+
+  ctx.restore();
+}
+
+function drawPetal(ctx, bx, by, w, h, rot, bloom, position) {
+  ctx.save();
+  ctx.translate(bx, by);
+  ctx.rotate(rot);
+
+  let petalW = w * 0.42;
+  let petalH = h;
+
+  // Center-front petal leans forward: squish height to show perspective tilt
+  if (position === "front-center") {
+    petalH = h * (1.0 - bloom * 0.16);
+    petalW = w * 0.46 * (1.0 + bloom * 0.12);
+  } else if (position === "back-center") {
+    petalH = h * (1.0 - bloom * 0.05);
+    petalW = w * 0.40 * (1.0 - bloom * 0.05);
+  }
+
+  // Petal silhouette
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.bezierCurveTo(-petalW * 0.8, -petalH * 0.2, -petalW * 1.15, -petalH * 0.75, 0, -petalH);
+  ctx.bezierCurveTo(petalW * 1.15, -petalH * 0.75, petalW * 0.8, -petalH * 0.2, 0, 0);
+  ctx.closePath();
+
+  // Variegation radial gradient from base center outwards
+  const petGrad = ctx.createRadialGradient(0, -petalH * 0.15, petalH * 0.05, 0, -petalH * 0.5, petalH * 0.85);
+  if (position.startsWith("back")) {
+    // Back petals (inside surface: darker base, bright glowing margins)
+    petGrad.addColorStop(0, "#5b0000");   // Maroon base
+    petGrad.addColorStop(0.25, "#b71c1c"); // Crimson
+    petGrad.addColorStop(0.55, "#d84315"); // Orange
+    petGrad.addColorStop(0.8, "#f57c00");  // Amber yellow
+    petGrad.addColorStop(0.95, "#ffeb3b"); // Gold tips
+    petGrad.addColorStop(1, "#fffde7");
+  } else {
+    // Front petals (outer surface)
+    petGrad.addColorStop(0, "#7a0004");   // Crimson base
+    petGrad.addColorStop(0.28, "#c62828"); // Rose red
+    petGrad.addColorStop(0.62, "#ef6c00"); // Flame orange
+    petGrad.addColorStop(0.86, "#fbc02d"); // Gold yellow
+    petGrad.addColorStop(1, "#fff59d");   // Soft lemon margins
+  }
+  ctx.fillStyle = petGrad;
+  ctx.fill();
+
+  // Clip fine texture veins inside the petal geometry
+  ctx.save();
+  // Clip drawing to the petal shape
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.bezierCurveTo(-petalW * 0.8, -petalH * 0.2, -petalW * 1.15, -petalH * 0.75, 0, -petalH);
+  ctx.bezierCurveTo(petalW * 1.15, -petalH * 0.75, petalW * 0.8, -petalH * 0.2, 0, 0);
+  ctx.closePath();
+  ctx.clip();
+  
+  // Radial vein lines from base
+  ctx.strokeStyle = "rgba(198, 40, 40, 0.16)"; // Soft red veins
+  ctx.lineWidth = 0.85;
+  const numPetalVeins = 4;
+  for (let i = -numPetalVeins; i <= numPetalVeins; i++) {
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(
+      i * petalW * 0.18, -petalH * 0.3,
+      i * petalW * 0.24, -petalH * 0.72,
+      i * petalW * 0.08, -petalH * 0.98
+    );
+    ctx.stroke();
+  }
+
+  // Waxy reflection gloss overlay on outer (front) petals
+  if (position.startsWith("front")) {
+    const glossGrad = ctx.createLinearGradient(-petalW, -petalH * 0.5, petalW, -petalH * 0.5);
+    glossGrad.addColorStop(0, "rgba(255, 255, 255, 0.0)");
+    glossGrad.addColorStop(0.24, "rgba(255, 255, 255, 0.12)");
+    glossGrad.addColorStop(0.28, "rgba(255, 255, 255, 0.20)"); // Specular shine line
+    glossGrad.addColorStop(0.34, "rgba(255, 255, 255, 0.0)");
+    glossGrad.addColorStop(1, "rgba(255, 255, 255, 0.0)");
+    ctx.fillStyle = glossGrad;
+    ctx.fillRect(-petalW, -petalH, petalW * 2, petalH);
+  }
+  ctx.restore();
+
+  // Subtle perimeter shadow outline for crisp definition
+  ctx.strokeStyle = "rgba(80, 10, 20, 0.24)";
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawRealisticTulipHead(ctx, x, y, ang, s, bloom, t, seed) {
+  if (s < 1) return;
+
+  const w = s * 0.68;
+  const h = s * 0.94;
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(ang);
+
+  // Subtle breathing squash animation
+  const sq = MOTION * 0.014 * Math.sin(t * 0.0018 + seed * 2.4);
+  ctx.scale(1 - sq, 1 + sq);
+
+  // 1. Draw BACK petals (Outer Whorl)
+  drawPetal(ctx, 0, 0, w, h, 0, bloom, "back-center");
+  drawPetal(ctx, 0, 0, w, h, -0.15 - bloom * 0.44, bloom, "back-left");
+  drawPetal(ctx, 0, 0, w, h, 0.15 + bloom * 0.44, bloom, "back-right");
+
+  // 2. Draw INTERNAL reproduction organs (stigma & stamens)
+  drawInternalOrgans(ctx, h, bloom);
+
+  // 3. Draw FRONT petals (Inner Whorl)
+  drawPetal(ctx, 0, 0, w, h, -0.06 - bloom * 0.32, bloom, "front-left");
+  drawPetal(ctx, 0, 0, w, h, 0.06 + bloom * 0.32, bloom, "front-right");
+  drawPetal(ctx, 0, 0, w, h, 0, bloom, "front-center");
+
+  // 4. Draw a dewdrop on one front petal
+  if (bloom > 0.1) {
+    drawDewdrop(ctx, w * 0.16, -h * 0.44, 3.8);
+  }
+
+  ctx.restore();
+}
+
+/* ============================================================
+   9. FALLING PETALS (Veined, Shaded, tumbling)
    ============================================================ */
 const fallingPetals = [];
 let prevBloom = 0.6;
 
-function updatePetals(t, heads) {
+function drawFallingPetals(ctx, t, H, heads) {
   const closing = input.bloom < prevBloom - 0.0004;
   prevBloom = input.bloom;
 
+  // Add falling petal if user closes bloom rapidly
   if (MOTION === 1 && fallingPetals.length < 24 && heads.length > 0) {
-    const rate = closing && input.bloom < 0.6 ? 0.22 : (input.bloom > 0.7 ? 0.006 : 0);
+    const rate = closing && input.bloom < 0.6 ? 0.22 : (input.bloom > 0.72 ? 0.006 : 0);
     if (Math.random() < rate) {
       const src = heads[(Math.random() * heads.length) | 0];
       if (src.scale > 0.8) {
         fallingPetals.push({
           x: src.x + (Math.random() - 0.5) * src.s * 0.6,
-          y: src.y - src.s * 0.5,
-          vx: (Math.random() - 0.5) * 0.6,
-          vy: 0.3 + Math.random() * 0.5,
+          y: src.y - src.s * 0.35,
+          vx: (Math.random() - 0.5) * 0.7,
+          vy: 0.4 + Math.random() * 0.55,
           rot: Math.random() * Math.PI * 2,
-          vr: (Math.random() - 0.5) * 0.05,
+          vr: (Math.random() - 0.5) * 0.06,
           tumbleSpeed: 0.003 + Math.random() * 0.004,
           life: 1,
           grounded: false,
-          size: 5 + Math.random() * 5,
+          size: 6 + Math.random() * 6,
           phase: Math.random() * Math.PI * 2,
         });
       }
     }
   }
 
-  const groundY = H - 14;
+  const groundY = H - 16;
   for (let i = fallingPetals.length - 1; i >= 0; i--) {
     const p = fallingPetals[i];
     if (!p.grounded) {
-      p.vy = Math.min(p.vy + 0.01, 1.5);
-      p.x += p.vx + Math.sin(t * 0.002 + p.phase) * 0.7 + input.wind * 0.8;
+      p.vy = Math.min(p.vy + 0.015, 1.6);
+      p.x += p.vx + Math.sin(t * 0.002 + p.phase) * 0.65 + input.wind * 0.85;
       p.y += p.vy;
       p.rot += p.vr;
-      p.life -= 0.003;
-      if (p.y >= groundY) { p.grounded = true; p.y = groundY; }
+      p.life -= 0.0035;
+      if (p.y >= groundY) { p.grounded = true; p.y = groundY; p.vx = 0; p.vy = 0; p.vr = 0; }
     } else {
-      p.life -= 0.008;
+      p.life -= 0.007; // Fade out slowly on ground
     }
     if (p.life <= 0) { fallingPetals.splice(i, 1); continue; }
 
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(p.rot);
-    const xs = p.grounded ? 1 : 0.3 + 0.7 * Math.abs(Math.cos(t * p.tumbleSpeed + p.phase));
+    
+    // Tumble effect (simulate 3D rotating thickness)
+    const xs = p.grounded ? 1 : 0.25 + 0.75 * Math.abs(Math.cos(t * p.tumbleSpeed + p.phase));
     ctx.scale(xs, 1);
     ctx.globalAlpha = Math.min(1, p.life * 1.5);
+
+    const pw = p.size;
+    const ph = p.size * 2.2;
     ctx.beginPath();
-    ctx.ellipse(0, 0, p.size, p.size * 0.55, 0, 0, Math.PI * 2);
-    ctx.fillStyle = RED_FRONT;
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(-pw * 0.8, -ph * 0.2, -pw * 1.15, -ph * 0.75, 0, -ph);
+    ctx.bezierCurveTo(pw * 1.15, -ph * 0.75, pw * 0.8, -ph * 0.2, 0, 0);
+    ctx.closePath();
+
+    const petGrad = ctx.createLinearGradient(0, 0, 0, -ph);
+    petGrad.addColorStop(0, "#7a0004");
+    petGrad.addColorStop(0.5, "#ef6c00");
+    petGrad.addColorStop(1, "#fbc02d");
+    ctx.fillStyle = petGrad;
     ctx.fill();
-    ctx.strokeStyle = OUTLINE;
-    ctx.lineWidth = 1.2;
+
+    ctx.strokeStyle = "rgba(80, 10, 20, 0.25)";
+    ctx.lineWidth = 0.8;
     ctx.stroke();
+
     ctx.restore();
   }
   ctx.globalAlpha = 1;
 }
 
 /* ============================================================
-   6. MAIN LOOP
+   10. MAIN ANIMATION LOOP
    ============================================================ */
 const startTime = performance.now();
 const GROW_DURATION = 8000; // ms for the tulip to fully grow
@@ -697,90 +1327,103 @@ let lastT = 0;
 
 function render(t) {
   frameNo++;
-  const dtn = Math.max(0.2, Math.min(3, (t - lastT) / 16.7)); // frames worth of time
+  const dtn = Math.max(0.2, Math.min(3, (t - lastT) / 16.7));
   lastT = t;
 
-  // Smooth the inputs so motion feels organic, not jittery.
+  // Damp target inputs for natural organic response
   input.wind += (input.targetWind - input.wind) * 0.06;
   input.bloom += (input.targetBloom - input.bloom) * 0.08;
 
-  drawBackground();
-  drawMotes(t);
+  // 1. Draw Atmospheric Environment
+  drawVolumetricBackground(ctx, W, H, t);
+  drawGlowingPollen(ctx, t, W, H);
 
+  // Growth progression curve (easeOutCubic)
   const raw = Math.min(1, t / GROW_DURATION);
   const growth = 1 - Math.pow(1 - raw, 3);
 
   const S = Math.min(W, H);
   const portrait = H > W * 1.15;
-  const headSize = S * (portrait ? 0.185 : 0.14);
+  const headSize = S * (portrait ? 0.19 : 0.145);
   const cx = W * 0.5;
-  const baseY = H * 0.94;
+  // Position plant higher on mobile (portrait) screens to center it vertically
+  const baseY = portrait ? Math.min(H * 0.94, H * 0.45 + S * 0.72) : H * 0.94;
 
-  // Soft ground shadow keeps the plant anchored
-  ctx.beginPath();
-  ctx.ellipse(cx, baseY + S * 0.012, S * 0.24 * growth, S * 0.030 * growth, 0, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(120, 80, 90, 0.13)";
-  ctx.fill();
-
-  // Back leaves
-  for (let i = 0; i < LEAVES.length; i += 2) drawTulipLeaf(cx, baseY, S, LEAVES[i], t, growth);
-
-  // Stems: each is a quadratic curve drawn progressively while growing,
-  // leaning on its own damped spring in the wind
-  const heads = [];
-  for (const st of STEMS) {
-    const p = clamp01((growth - st.delay) / 0.72);
-    if (p <= 0.01) { heads.push({ x: 0, y: 0, s: 0, scale: 0 }); continue; }
-
-    const gust = gustAt(t, st.phase);
-    const target = input.wind * 0.20 + gust * 0.07;
-    st.vel += ((target - st.bend) * 0.022 - st.vel * 0.11) * dtn;
-    st.bend += st.vel * dtn;
-    st.bend = Math.max(-0.30, Math.min(0.30, st.bend));
-
-    const len = H * st.hFrac;
-    const bx = cx + S * st.rel;
-    const hx = bx + S * st.bow * 4 * 0.25 + Math.sin(st.bend) * len * 0.85;
-    const hy = baseY - len * Math.cos(st.bend * 0.7);
-    const ctrlX = bx + S * st.bow * 4 * 0.55;
-    const ctrlY = baseY - len * 0.5;
-
-    // Sample the curve, draw the grown portion
-    const N = 24;
-    const upto = Math.max(2, Math.round(N * p));
+  if (growth > 0.001) {
+    // 2. Soft shadow below the bouquet wrap to ground it in the atmosphere
+    const shadowRadiusX = Math.max(0.1, S * 0.18 * growth);
+    const shadowRadiusY = Math.max(0.1, S * 0.024 * growth);
     ctx.beginPath();
-    for (let k = 0; k <= upto; k++) {
-      const u = k / N;
-      const x = (1 - u) * (1 - u) * bx + 2 * (1 - u) * u * ctrlX + u * u * hx;
-      const y = (1 - u) * (1 - u) * baseY + 2 * (1 - u) * u * ctrlY + u * u * hy;
-      if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    ctx.ellipse(cx, baseY + S * 0.12, shadowRadiusX, shadowRadiusY, 0, 0, Math.PI * 2);
+    const groundShadow = ctx.createRadialGradient(cx, baseY + S * 0.12, 0, cx, baseY + S * 0.12, shadowRadiusX);
+    groundShadow.addColorStop(0, "rgba(0, 0, 0, 0.35)");
+    groundShadow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = groundShadow;
+    ctx.fill();
+
+    // 3. Draw BACK wrapping paper behind the stems
+    drawBouquetWrapBack(ctx, cx, baseY, S, growth);
+
+    // 3.5. Draw BACK leaves (even indices: 0, 2, 4)
+    for (let i = 0; i < LEAVES.length; i += 2) {
+      drawRealisticLeaf(ctx, cx, baseY, S, LEAVES[i], t, growth);
     }
-    ctx.strokeStyle = OUTLINE;
-    ctx.lineWidth = Math.max(2.5, S * 0.009);
-    ctx.lineCap = "round";
-    ctx.stroke();
 
-    // Head pops in with a bounce right as its stem completes
-    const scale = p > 0.72 ? easeOutBack(clamp01((p - 0.72) / 0.28)) : 0;
-    const u = Math.min(1, p * 1.0);
-    const tipX = (1 - u) * (1 - u) * bx + 2 * (1 - u) * u * ctrlX + u * u * hx;
-    const tipY = (1 - u) * (1 - u) * baseY + 2 * (1 - u) * u * ctrlY + u * u * hy;
-    // Head tilts with the stem's lean
-    const tilt = st.bend * 1.1 + S * st.bow * 4 * 0.0012;
-    heads.push({ x: tipX, y: tipY, s: headSize * scale, scale, tilt, seed: st.seed });
+    // 4. Draw STEMS (leaning dynamically on springs in the wind, gathered at base)
+    const heads = [];
+    for (const st of STEMS) {
+      const p = clamp01((growth - st.delay) / 0.72);
+      if (p <= 0.01) {
+        heads.push({ x: 0, y: 0, s: 0, scale: 0 });
+        continue;
+      }
+
+      const gust = gustAt(t, st.phase);
+      const target = input.wind * 0.20 + gust * 0.07;
+      st.vel += ((target - st.bend) * 0.022 - st.vel * 0.11) * dtn;
+      st.bend += st.vel * dtn;
+      st.bend = Math.max(-0.30, Math.min(0.30, st.bend));
+
+      const len = S * st.hFrac * (portrait ? 1.6 : 1.1);
+      const bx_head = cx + S * st.rel;
+      const bx_base = cx + S * st.rel * 0.15; // Gathered tightly at the wrap tie
+      const hx = bx_head + S * st.bow * 4 * 0.25 + Math.sin(st.bend) * len * 0.85;
+      const hy = baseY - len * Math.cos(st.bend * 0.7);
+      const ctrlX = bx_base + S * st.bow * 4 * 0.55;
+      const ctrlY = baseY - len * 0.5;
+
+      // Draw realistic 3D Stem starting from gathered base
+      const stemMaxRadius = Math.max(3.5, S * 0.0115);
+      draw3DStem(ctx, bx_base, baseY, ctrlX, ctrlY, hx, hy, p, stemMaxRadius, -Math.PI / 4);
+
+      const scale = p > 0.72 ? easeOutBack(clamp01((p - 0.72) / 0.28)) : 0;
+      const u = Math.min(1, p * 1.0);
+      const tipX = (1 - u) * (1 - u) * bx_base + 2 * (1 - u) * u * ctrlX + u * u * hx;
+      const tipY = (1 - u) * (1 - u) * baseY + 2 * (1 - u) * u * ctrlY + u * u * hy;
+      const tilt = st.bend * 1.1 + S * st.bow * 4 * 0.0012;
+      heads.push({ x: tipX, y: tipY, s: headSize * scale, scale, tilt, seed: st.seed });
+    }
+
+    // 5. Draw FRONT leaves (odd indices: 1, 3, 5)
+    for (let i = 1; i < LEAVES.length; i += 2) {
+      drawRealisticLeaf(ctx, cx, baseY, S, LEAVES[i], t, growth);
+    }
+
+    // 5.5. Draw FRONT wrapping paper and satin ribbon bow on top of stems/leaves
+    drawBouquetWrapFront(ctx, cx, baseY, S, growth, t);
+
+    // 6. Draw TULIP HEADS
+    for (const hd of heads) {
+      if (hd.scale > 0.01) {
+        drawRealisticTulipHead(ctx, hd.x, hd.y, hd.tilt, hd.s, input.bloom, t, hd.seed);
+      }
+    }
+
+    // 7. Render falling petals
+    drawFallingPetals(ctx, t, H, heads.filter(h => h.scale > 0.8));
   }
 
-  // Front leaves
-  for (let i = 1; i < LEAVES.length; i += 2) drawTulipLeaf(cx, baseY, S, LEAVES[i], t, growth);
-
-  // Tulip heads on top
-  for (const hd of heads) {
-    if (hd.scale > 0.01) drawTulipHead(hd.x, hd.y, hd.tilt, hd.s, input.bloom, t, hd.seed);
-  }
-
-  updatePetals(t, heads.filter(h => h.scale > 0.8));
-
-  // Live readouts — throttled, text writes cost layout
+  // 8. Update UI text readouts (throttled)
   if (frameNo % 6 === 0) {
     growVal.textContent = growth.toFixed(2);
     bloomVal.textContent = input.bloom.toFixed(2);
@@ -797,7 +1440,6 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
-// Debug hook: render a specific moment on demand.
 window.__render = render;
 </script>
 </body>
