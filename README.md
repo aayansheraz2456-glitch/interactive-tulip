@@ -1,30 +1,36 @@
-# Interactive Tulip — Realistic Bloom
+# Interactive 3D Tulip — Computer Vision & Procedural Canvas
 
-**[Live demo →](https://aayansheraz.github.io/interactive-tulip/)** — works with your mouse; enable the webcam for hand & smile control.
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Webcam_&_Mouse_Controlled-00C853?style=flat&logo=github)](https://aayansheraz.github.io/interactive-tulip/)
+[![JavaScript](https://img.shields.io/badge/JavaScript-ES6+-F7DF1E?style=flat&logo=javascript&logoColor=black)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
+[![HTML5 Canvas](https://img.shields.io/badge/HTML5_Canvas-Procedural_2D/3D-E34F26?style=flat&logo=html5&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API)
+[![MediaPipe Vision](https://img.shields.io/badge/MediaPipe-Hand_&_Smile_Tracking-0097A7?style=flat&logo=google)](https://developers.google.com/mediapipe)
 
-![Interactive Tulip screenshot](.github/screenshot.png)
+**[🚀 Experience Live Webcam Interactive Bloom →](https://aayansheraz.github.io/interactive-tulip/)**
 
-A realistic, 3D-shaded tulip — one plant, centered on screen, with soft lighting, depth-of-field and film grain — that grows, sways and blooms in response to your hand or your smile, tracked through the webcam with **MediaPipe**.
+![Interactive Tulip Screenshot](.github/screenshot.png)
 
-## How it works
+A realistic procedural 3D-shaded tulip rendered on an HTML5 2D Canvas context without image textures or external 3D libraries. The flower grows, sways, opens, and blooms in real-time in response to user interaction via mouse controls or browser-based webcam hand-tracking and smile detection powered by **Google MediaPipe Vision**.
 
-- **The tulip** — three curved stems from one base, each topped with a shaded, lit tulip head with buds, plus two-tone green base leaves. All drawn procedurally on a `<canvas>` — no images.
-- **Realism pass** — spring-physics stem sway, directional lighting on the petals, depth-of-field blur, and subtle film grain over a dark background.
-- **Lively animation** — the plant grows in over ~8 seconds with heads popping in on a bounce; stems sway on damped springs driven by gusty wind; heads breathe with a subtle squash-and-stretch; tulip cups open and close petal-by-petal with the bloom control; petals shed while closing, tumble down, and settle on the ground; leaves stretch with the bloom.
-- **Hand & face tracking** — click *Enable Hand Tracking* to load MediaPipe's HandLandmarker and FaceLandmarker (from CDN, runs fully in the browser):
-  - Move your hand **left / right** → wind sways the tulip
-  - **Pinch** thumb and index finger, or **smile** → the cups open / close
-- **Fallbacks** — mouse X/Y controls wind/bloom on desktop; on touch devices drag a finger (X = wind, Y = bloom) or tilt the phone for wind.
-- Dark-theme glassmorphism UI with live Grow / Bloom / Smile readouts. Respects `prefers-reduced-motion` by damping the sway.
+---
 
-## Run it
+## 🌟 Technical Highlights & Math Mechanics
 
-It is a single static file — no build step, no dependencies to install.
+- **Pure Procedural Shading:** Custom mathematical gradient mapping, radial shading, and parametric curve math generating realistic petal layers and lighting.
+- **MediaPipe Hand & Face Gesture Tracking:** Real-time browser gesture recognition binding hand position to flower stem sway and smile intensity to bloom state.
+- **Zero Asset Dependencies:** Instant load times with 0 image texture requests or external art bundles.
 
-Open `index.html` in a browser, or serve the folder:
+---
 
-```
+## 💻 Local Execution
+
+Simply open `index.html` in any modern web browser or serve via a static local web server:
+
+```bash
 npx serve .
 ```
 
-Note: hand/face tracking needs camera permission, which browsers only grant on `localhost` or HTTPS (fine for shared hosting).
+---
+
+## 📄 License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
